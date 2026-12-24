@@ -1,0 +1,5 @@
+{
+  "--transactions_path": "s3://${AML_BUCKET}/processed/transactions/",
+  "--periods": "train=${AML_TRAIN_START}:${AML_TRAIN_END},val=${AML_VAL_START}:${AML_VAL_END},test=${AML_TEST_START}:${AML_TEST_END}",
+  "--output_path": "s3://${AML_BUCKET}/results/rule-features/q1/"
+}

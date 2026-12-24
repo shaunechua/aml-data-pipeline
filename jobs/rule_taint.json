@@ -1,0 +1,19 @@
+{
+  "Description": "Taint score spread from the accounts that hit a rule",
+  "Role": "${AML_ROLE}",
+  "Command": {
+    "Name": "glueetl",
+    "ScriptLocation": "s3://${AML_BUCKET}/jobs/rule_taint.py",
+    "PythonVersion": "3"
+  },
+  "DefaultArguments": {
+    "--TempDir": "s3://${AML_BUCKET}/tmp/",
+    "--enable-metrics": "true",
+    "--enable-continuous-cloudwatch-log": "true"
+  },
+  "GlueVersion": "5.0",
+  "WorkerType": "G.1X",
+  "NumberOfWorkers": 10,
+  "ExecutionProperty": { "MaxConcurrentRuns": 1 },
+  "Timeout": 120
+}

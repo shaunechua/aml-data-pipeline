@@ -1,0 +1,12 @@
+{
+  "Description": "Patterns.txt to CSV",
+  "Role": "${AML_ROLE}",
+  "Command": {
+    "Name": "pythonshell",
+    "ScriptLocation": "s3://${AML_BUCKET}/jobs/parse_patterns.py",
+    "PythonVersion": "3.9"
+  },
+  "MaxCapacity": 0.0625,
+  "ExecutionProperty": { "MaxConcurrentRuns": 1 },
+  "Timeout": 15
+}

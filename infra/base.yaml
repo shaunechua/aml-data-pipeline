@@ -1,0 +1,75 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: S3 bucket, Glue role, Glue database and Athena workgroup for the AML pipeline.
+
+Parameters:
+  BucketName:
+    Type: String
+  DatabaseName:
+    Type: String
+  RoleName:
+    Type: String
+  WorkgroupName:
+    Type: String
+  AthenaScanLimitBytes:
+    Type: Number
+    Default: 10737418240
+    MinValue: 10485760
+    Description: Athena cancels any query that scans more than this. The default is 10 GiB.
+
+Resources:
+  Bucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref BucketName
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+
+  GlueRole:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: !Ref RoleName
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: glue.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - !Sub "arn:${AWS::Partition}:iam::aws:policy/service-role/AWSGlueServiceRole"
+      Policies:
+        - PolicyName: pipeline-bucket
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: s3:ListBucket
+                Resource: !GetAtt Bucket.Arn
+              - Effect: Allow
+                Action:
+                  - s3:GetObject
+                  - s3:PutObject
+                  - s3:DeleteObject
+                Resource: !Sub "${Bucket.Arn}/*"
+
+  Database:
+    Type: AWS::Glue::Database
+    Properties:
+      CatalogId: !Ref AWS::AccountId
+      DatabaseInput:
+        Name: !Ref DatabaseName
+
+  Workgroup:
+    Type: AWS::Athena::WorkGroup
+    Properties:
+      Name: !Ref WorkgroupName
+      RecursiveDeleteOption: true
+      WorkGroupConfiguration:
+        # Athena rejects external_location, which the files in sql/ use, when this is true.
+        EnforceWorkGroupConfiguration: false
+        BytesScannedCutoffPerQuery: !Ref AthenaScanLimitBytes
+        ResultConfiguration:
+          OutputLocation: !Sub "s3://${Bucket}/athena-results/"

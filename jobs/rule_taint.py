@@ -7,7 +7,7 @@ inflow that came from tainted senders. A fixed number of rounds stops cycles loo
 Writes features/ (features_abd columns + taint), partitioned by period.
 
 Glue arguments:
-    --input_path    s3://.../features/q1/   (job 1's output_path)
+    --input_path    s3://.../results/rule-features/q1/   (job 1's output_path)
     --hit_quantile  0.99                    (top 1% of train accounts per rule are hits)
     --rounds        3
 """

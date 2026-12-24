@@ -14,7 +14,7 @@ Glue arguments:
                          sample_data/processed-transactions.parquet). Only the period
                          days' folders are read.
     --periods            train=2022-09-01:2022-09-08,val=2022-09-11:2022-09-12,test=2022-09-15:2022-09-16
-    --output_path        s3://.../features/q1/
+    --output_path        s3://.../results/rule-features/q1/
 """
 import itertools
 import logging

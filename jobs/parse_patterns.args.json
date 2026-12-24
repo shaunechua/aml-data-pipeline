@@ -1,0 +1,5 @@
+{
+  "--BUCKET": "${AML_BUCKET}",
+  "--INPUT_KEY": "raw/${AML_DATASET}/${AML_DATASET}_Patterns.txt",
+  "--OUTPUT_KEY": "processed/patterns/patterns.csv"
+}

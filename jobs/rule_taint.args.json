@@ -1,0 +1,5 @@
+{
+  "--input_path": "s3://${AML_BUCKET}/results/rule-features/q1/",
+  "--hit_quantile": "0.99",
+  "--rounds": "3"
+}

@@ -20,6 +20,9 @@ spark = glue_context.spark_session
 job = Job(glue_context)
 job.init(args["JOB_NAME"], args)
 spark.conf.set("spark.sql.session.timeZone", "UTC")
+# Without this, a timestamp with seconds stops the job instead of falling through to the
+# next format in step 3.
+spark.conf.set("spark.sql.legacy.timeParserPolicy", "CORRECTED")
 
 BUCKET = args["BUCKET"]
 INPUT_PATH = f"s3://{BUCKET}/{args['INPUT_KEY']}"

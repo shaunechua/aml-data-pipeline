@@ -1,0 +1,19 @@
+{
+  "Description": "Rule A, B and D scores and sender-receiver totals per account and period",
+  "Role": "${AML_ROLE}",
+  "Command": {
+    "Name": "glueetl",
+    "ScriptLocation": "s3://${AML_BUCKET}/jobs/rule_features.py",
+    "PythonVersion": "3"
+  },
+  "DefaultArguments": {
+    "--TempDir": "s3://${AML_BUCKET}/tmp/",
+    "--enable-metrics": "true",
+    "--enable-continuous-cloudwatch-log": "true"
+  },
+  "GlueVersion": "5.0",
+  "WorkerType": "G.1X",
+  "NumberOfWorkers": 10,
+  "ExecutionProperty": { "MaxConcurrentRuns": 1 },
+  "Timeout": 120
+}

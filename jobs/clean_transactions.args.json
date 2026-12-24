@@ -1,0 +1,6 @@
+{
+  "--BUCKET": "${AML_BUCKET}",
+  "--INPUT_KEY": "raw/${AML_DATASET}/${AML_DATASET}_Trans.csv",
+  "--OUTPUT_PREFIX": "processed",
+  "--ID_PREFIX": "${AML_ID_PREFIX}"
+}
