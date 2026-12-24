@@ -10,7 +10,6 @@ Output: model2_predictions.csv  (columns: account, loop_count, chain_count,
 """
 import sys
 
-import numpy as np
 import pandas as pd
 
 from real_data import load_accounts, load_motifs

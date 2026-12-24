@@ -30,7 +30,7 @@ log = logging.getLogger("rule_taint")
 
 def hit_cutoffs(features: DataFrame, quantile: float) -> dict[str, float]:
     train = features.where(F.col("period") == TRAIN)
-    row = train.agg(*[F.percentile_approx(c, quantile).alias(c) for c in RULE_COLUMNS]).first()
+    row = train.agg(*[F.percentile_approx(c, quantile).alias(c) for c in RULE_COLUMNS]).collect()[0]
     return {c: row[c] for c in RULE_COLUMNS}
 
 
@@ -42,7 +42,7 @@ def seeds(features: DataFrame, cutoffs: dict[str, float]) -> DataFrame:
 
 def train_hits_per_rule(features: DataFrame, cutoffs: dict[str, float]) -> dict[str, int]:
     train = features.where(F.col("period") == TRAIN)
-    row = train.agg(*[F.count(F.when(F.col(c) > cutoff, 1)).alias(c) for c, cutoff in cutoffs.items()]).first()
+    row = train.agg(*[F.count(F.when(F.col(c) > cutoff, 1)).alias(c) for c, cutoff in cutoffs.items()]).collect()[0]
     return {c: row[c] for c in cutoffs}
 
 
