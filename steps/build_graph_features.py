@@ -1,183 +1,152 @@
-"""Part C: graph shapes per account per period, and scheme groups on the test days.
+"""Counts the graph shapes around each account, and groups the test accounts into schemes.
 
-    python q1c-graph/build_graph_features.py
+    python steps/build_graph_features.py --rule-features data/rule-features --out data/graph
 
-Input   D's per-period edge lists: s3://<bucket>/results/rule-features/q1/edges/period=*/
-        (one row per sender-receiver pair, USD summed, self-transfers removed, B's dates)
-        D's features (test) for the rule-flagged scheme run.
-Shapes ignore transaction times (the prof's advice: timestamps are unreliable).
+Reads    edges/period=*/ and features/period=test/ from the output of jobs/rule_features.py
+         and jobs/rule_taint.py.
+Writes   motifs/period=*/motifs.parquet  one row per account
+             gather   distinct accounts that send to it
+             scatter  distinct accounts it sends to
+             chains   gather x scatter, so money sent straight back (A to B to A) counts too
+             loops2   accounts it both sends to and receives from
+             loops3   loops of three accounts that it is in
+         schemes/schemes.parquet         one row per test account
+             scheme_all      connected group over all test transfers
+             scheme_flagged  connected group over transfers between rule-flagged accounts only
+         graph_summary.json
 
-Output  results/neo4j/motifs/period=<p>/   period, acct, gather, scatter, chains, loops2, loops3
-            gather  = distinct accounts that send to it          (many -> one)
-            scatter = distinct accounts it sends to              (one -> many)
-            chains  = 2-hop paths passing through it (in x out)  (A -> it -> C)
-            loops2  = accounts it both sends to and receives from (A <-> B)
-            loops3  = 3-account loops it is in                   (A -> B -> C -> A)
-        results/neo4j/schemes/   acct, scheme_all, size_all, scheme_flagged, size_flagged
-            scheme_all     = weakly connected group over all test transfers
-            scheme_flagged = group over transfers between rule-flagged test accounts only
-        results/neo4j/reports/graph_summary.json
-Tables  is459_aml.graph_motifs, is459_aml.graph_schemes
+The shapes ignore transaction times, because some laundering hops in the source data are
+stamped earlier than the money that funds them. steps/fix_timestamps.py measures this.
 """
-import io
+import argparse
 import json
-import os
-import sys
-import time
 from collections import defaultdict
+from pathlib import Path
 
-import boto3
 import numpy as np
 import pandas as pd
-import pyarrow as pa
-import pyarrow.parquet as pq
 from scipy.sparse import coo_matrix
 from scipy.sparse.csgraph import connected_components
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'aws'))
-import config as C  # noqa: E402
-
-DB = C.DATABASE
-PERIODS = ['train', 'val', 'test']
-s3 = boto3.client('s3', region_name=C.REGION)
+PERIODS = ("train", "val", "test")
+# Highest value each rule score can take. Dividing by it lets the four be compared.
+SCORE_MAX = {"fan_ratio": 1, "flow_match": 100, "chain_score": 100, "taint": 1}
 
 
-def read_prefix(prefix, columns=None):
-    keys = [o['Key'] for p in s3.get_paginator('list_objects_v2').paginate(Bucket=C.BUCKET, Prefix=prefix)
-            for o in p.get('Contents', []) if o['Key'].endswith('.parquet')]
-    frames = [pq.read_table(io.BytesIO(s3.get_object(Bucket=C.BUCKET, Key=k)['Body'].read()),
-                            columns=columns).to_pandas() for k in keys]
-    return pd.concat(frames, ignore_index=True)
+def index_accounts(edges: pd.DataFrame) -> tuple[np.ndarray, np.ndarray, pd.Index]:
+    """Numbers the accounts, so that each edge becomes a pair of integers."""
+    codes, accounts = pd.factorize(pd.concat([edges.src, edges.dst], ignore_index=True))
+    return codes[: len(edges)].astype(np.int64), codes[len(edges) :].astype(np.int64), accounts
 
 
-def write_parquet(df, key):
-    buf = io.BytesIO()
-    pq.write_table(pa.Table.from_pandas(df, preserve_index=False), buf)
-    s3.put_object(Bucket=C.BUCKET, Key=key, Body=buf.getvalue())
+def count_three_loops(src: np.ndarray, dst: np.ndarray, n: int) -> np.ndarray:
+    sends_to, receives_from = defaultdict(set), defaultdict(set)
+    for u, v in zip(src.tolist(), dst.tolist()):
+        sends_to[u].add(v)
+        receives_from[v].add(u)
+    loops = np.zeros(n, dtype=np.int64)
+    for u, v in zip(src.tolist(), dst.tolist()):
+        closing = sends_to.get(v, set()) & receives_from.get(u, set())
+        loops[u] += len(closing)
+        loops[v] += len(closing)
+        for w in closing:
+            loops[w] += 1
+    return loops // 3  # each loop is found once from each of its three edges
 
 
-def clear(prefix):
-    assert prefix.startswith('results/neo4j/motifs/') or prefix.startswith('results/neo4j/schemes/')
-    keys = [o['Key'] for p in s3.get_paginator('list_objects_v2').paginate(Bucket=C.BUCKET, Prefix=prefix)
-            for o in p.get('Contents', [])]
-    for i in range(0, len(keys), 1000):
-        s3.delete_objects(Bucket=C.BUCKET, Delete={'Objects': [{'Key': k} for k in keys[i:i + 1000]]})
+def shapes(edges: pd.DataFrame) -> pd.DataFrame:
+    """Shape counts per account. `edges` holds unique src, dst pairs without self-transfers."""
+    src, dst, accounts = index_accounts(edges)
+    n = len(accounts)
+    scatter = np.bincount(src, minlength=n)
+    gather = np.bincount(dst, minlength=n)
+    has_reverse = np.isin(dst * n + src, src * n + dst)
+    return pd.DataFrame(
+        {
+            "acct": accounts,
+            "gather": gather,
+            "scatter": scatter,
+            "chains": gather * scatter,
+            "loops2": np.bincount(src[has_reverse], minlength=n),
+            "loops3": count_three_loops(src, dst, n),
+        }
+    )
 
 
-def shapes(edges):
-    """edges: DataFrame src, dst (unique pairs, no self loops). Returns per-account counts."""
-    codes, accts = pd.factorize(pd.concat([edges.src, edges.dst], ignore_index=True))
-    n, m = len(accts), len(edges)
-    s, d = codes[:m].astype(np.int64), codes[m:].astype(np.int64)
-
-    scatter = np.bincount(s, minlength=n)
-    gather = np.bincount(d, minlength=n)
-    chains = scatter.astype(np.int64) * gather.astype(np.int64)
-
-    key = s * n + d
-    rev = np.isin(d * n + s, key)
-    loops2 = np.bincount(s[rev], minlength=n)
-
-    # 3-loops: for edge u->v, every w with v->w and w->u closes u->v->w->u.
-    out_sets, in_sets = defaultdict(set), defaultdict(set)
-    for u, v in zip(s.tolist(), d.tolist()):
-        out_sets[u].add(v)
-        in_sets[v].add(u)
-    loops3 = np.zeros(n, dtype=np.int64)
-    for u, v in zip(s.tolist(), d.tolist()):
-        a, b = out_sets.get(v), in_sets.get(u)
-        if not a or not b:
-            continue
-        ws = a & b if len(a) < len(b) else b & a
-        if ws:
-            k = len(ws)
-            loops3[u] += k
-            loops3[v] += k
-            for w in ws:
-                loops3[w] += 1
-    loops3 //= 3  # each loop is found once from each of its 3 edges
-
-    return pd.DataFrame({'acct': accts, 'gather': gather, 'scatter': scatter, 'chains': chains,
-                         'loops2': loops2, 'loops3': loops3}), s, d, accts
+def connected_groups(src: np.ndarray, dst: np.ndarray, n: int) -> tuple[np.ndarray, np.ndarray]:
+    """Group number and group size for each account."""
+    graph = coo_matrix((np.ones(len(src), dtype=np.int8), (src, dst)), shape=(n, n))
+    _, group = connected_components(graph, directed=True, connection="weak")
+    return group, np.bincount(group)[group]
 
 
-def wcc(s, d, n):
-    g = coo_matrix((np.ones(len(s), dtype=np.int8), (s, d)), shape=(n, n))
-    _, labels = connected_components(g, directed=True, connection='weak')
-    sizes = np.bincount(labels)
-    return labels, sizes[labels], sizes
+def flagged_accounts(features: pd.DataFrame) -> set[str]:
+    """The top 1% of accounts by their strongest rule score."""
+    strongest = (features[list(SCORE_MAX)] / pd.Series(SCORE_MAX)).max(axis=1)
+    return set(features.loc[(strongest >= strongest.quantile(0.99)) & (strongest > 0), "acct"])
 
 
-def main():
-    summary = {}
-    clear('results/neo4j/motifs/')
-    for p in PERIODS:
-        t0 = time.time()
-        edges = read_prefix(f'results/rule-features/q1/edges/period={p}/', ['src', 'dst'])
-        df, s, d, accts = shapes(edges)
-        df.insert(0, 'period', p)
-        write_parquet(df.drop(columns='period'), f'results/neo4j/motifs/period={p}/motifs.parquet')
-        summary[p] = {'accounts': len(df), 'edges': len(edges),
-                      'accounts_in_loops2': int((df.loops2 > 0).sum()),
-                      'accounts_in_loops3': int((df.loops3 > 0).sum()),
-                      'total_loops3': int(df.loops3.sum() // 3),
-                      'seconds': round(time.time() - t0, 1)}
-        print(p, summary[p], flush=True)
-        if p == 'test':
-            test = (df, s, d, accts)
+def schemes(edges: pd.DataFrame, flagged: set[str]) -> pd.DataFrame:
+    src, dst, accounts = index_accounts(edges)
+    n = len(accounts)
+    group_all, size_all = connected_groups(src, dst, n)
 
-    # Schemes on the test days.
-    df, s, d, accts = test
-    n = len(accts)
-    lab_all, size_all, sizes_all = wcc(s, d, n)
-
-    feats = read_prefix('results/rule-features/q1/features/period=test/',
-                        ['acct', 'fan_ratio', 'flow_match', 'chain_score', 'taint'])
-    # Rule-flagged = top 1% of test accounts by their strongest rule score.
-    feats['top'] = feats[['fan_ratio', 'flow_match', 'chain_score', 'taint']].max(axis=1)
-    cut = feats['top'].quantile(0.99)
-    flagged = set(feats.loc[feats['top'] >= max(cut, 1e-9), 'acct'])
-    is_flag = np.array([a in flagged for a in accts])
-    keep = is_flag[s] & is_flag[d]
-    lab_f, size_f, sizes_f = wcc(s[keep], d[keep], n)
+    is_flagged = accounts.isin(flagged)
+    keep = is_flagged[src] & is_flagged[dst]
+    group_flagged, size_flagged = connected_groups(src[keep], dst[keep], n)
     involved = np.zeros(n, dtype=bool)
-    involved[s[keep]] = True
-    involved[d[keep]] = True
+    involved[src[keep]] = True
+    involved[dst[keep]] = True
+    return pd.DataFrame(
+        {
+            "acct": accounts,
+            "scheme_all": group_all.astype(np.int64),
+            "size_all": size_all,
+            "scheme_flagged": np.where(involved, group_flagged, -1).astype(np.int64),
+            "size_flagged": np.where(involved, size_flagged, 0),
+        }
+    )
 
-    schemes = pd.DataFrame({'acct': accts, 'scheme_all': lab_all, 'size_all': size_all,
-                            'scheme_flagged': np.where(involved, lab_f, -1),
-                            'size_flagged': np.where(involved, size_f, 0)})
-    clear('results/neo4j/schemes/')
-    write_parquet(schemes, 'results/neo4j/schemes/schemes.parquet')
 
-    top_all = np.sort(sizes_all)[::-1][:5].tolist()
-    flagged_sizes = np.bincount(lab_f[involved]) if involved.any() else np.array([0])
-    flagged_sizes = flagged_sizes[flagged_sizes > 0]
-    summary['schemes'] = {
-        'all_transfers': {'groups': int(len(sizes_all)), 'largest_5': top_all,
-                          'largest_share_pct': round(100 * top_all[0] / n, 1)},
-        'rule_flagged': {'flag_rule': 'top 1% of test accounts by max(fan, flow, chain, taint)',
-                         'score_cut': round(float(cut), 3), 'flagged_accounts': len(flagged),
-                         'accounts_in_groups': int(involved.sum()),
-                         'groups_2plus': int((flagged_sizes >= 2).sum()),
-                         'largest_5': np.sort(flagged_sizes)[::-1][:5].tolist()},
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Count graph shapes and group test accounts into schemes.")
+    parser.add_argument("--rule-features", type=Path, required=True, help="folder with edges/ and features/")
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+
+    summary = {}
+    for period in PERIODS:
+        edges = pd.read_parquet(args.rule_features / "edges" / f"period={period}", columns=["src", "dst"])
+        motifs = shapes(edges)
+        folder = args.out / "motifs" / f"period={period}"
+        folder.mkdir(parents=True, exist_ok=True)
+        motifs.to_parquet(folder / "motifs.parquet", index=False)
+        summary[period] = {
+            "accounts": len(motifs),
+            "edges": len(edges),
+            "accounts_in_loops2": int((motifs.loops2 > 0).sum()),
+            "accounts_in_loops3": int((motifs.loops3 > 0).sum()),
+        }
+        print(period, summary[period], flush=True)
+
+    # PERIODS ends with test, so `edges` holds the test edges here.
+    features = pd.read_parquet(
+        args.rule_features / "features" / "period=test", columns=["acct", *SCORE_MAX]
+    )
+    flagged = flagged_accounts(features)
+    groups = schemes(edges, flagged)
+    (args.out / "schemes").mkdir(parents=True, exist_ok=True)
+    groups.to_parquet(args.out / "schemes" / "schemes.parquet", index=False)
+    summary["schemes"] = {
+        "groups_all": int(groups.scheme_all.nunique()),
+        "largest_all": int(groups.size_all.max()),
+        "flagged_accounts": len(flagged),
+        "groups_flagged": int(groups.loc[groups.size_flagged > 0, "scheme_flagged"].nunique()),
+        "largest_flagged": int(groups.size_flagged.max()),
     }
-    s3.put_object(Bucket=C.BUCKET, Key='results/neo4j/reports/graph_summary.json',
-                  Body=json.dumps(summary, indent=2).encode())
-    print(json.dumps(summary['schemes'], indent=2))
-
-    C.athena(f'DROP TABLE IF EXISTS {DB}.graph_motifs')
-    C.athena(f"""CREATE EXTERNAL TABLE {DB}.graph_motifs (
-        acct string, gather bigint, scatter bigint, chains bigint, loops2 bigint, loops3 bigint)
-      PARTITIONED BY (period string) STORED AS PARQUET
-      LOCATION 's3://{C.BUCKET}/results/neo4j/motifs/'""")
-    C.athena(f'MSCK REPAIR TABLE {DB}.graph_motifs')
-    C.athena(f'DROP TABLE IF EXISTS {DB}.graph_schemes')
-    C.athena(f"""CREATE EXTERNAL TABLE {DB}.graph_schemes (
-        acct string, scheme_all bigint, size_all bigint, scheme_flagged bigint, size_flagged bigint)
-      STORED AS PARQUET LOCATION 's3://{C.BUCKET}/results/neo4j/schemes/'""")
-    print('tables ready:', f'{DB}.graph_motifs', f'{DB}.graph_schemes')
+    print("schemes", summary["schemes"])
+    (args.out / "graph_summary.json").write_text(json.dumps(summary, indent=2), encoding="utf-8")
 
 
-if __name__ == '__main__':
+if __name__ == "__main__":
     main()

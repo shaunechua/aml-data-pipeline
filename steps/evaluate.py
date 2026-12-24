@@ -1,126 +1,154 @@
-"""Run model 2 (rules) and model 3 (random) on the real val accounts and score
-them next to LightGBM (model 1) on one baseline.
+"""Compares LightGBM with two baselines on the validation accounts.
 
-    python q1d-eval/run_models.py [path/to/account_scores.csv]
+    python steps/evaluate.py --scores data/scores/account_scores.csv --motifs data/graph/motifs --out dashboard/data
 
-Inputs  account_scores.csv   LightGBM scores + labels (acct, period, model, score, label)
-        s3://<bucket>/results/neo4j/motifs/period=val/   real motif counts (Part C)
-Output  q1d-eval/out/model_scores_val.csv   acct, model, score, label (all models)
-        q1d-eval/out/eval_summary.csv       one row per model
-        q1d-eval/out/eval_deciles.csv       per-decile precision / recall / lift
+The baselines are a fixed rule score built from graph shapes, and a random score.
+
+Writes the four Q1 files that the dashboard reads:
+    eval_summary.csv      one row per model
+    eval_deciles.csv      precision, recall and lift per tenth of each ranked list
+    q1_top_accounts.csv   LightGBM's top 500 accounts, with their rank under the fixed rules
+    q1_shapes_val.csv     how often each graph shape is illicit
 """
-import os
-import sys
+import argparse
+from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-
-def average_precision_score(y, s):
-    """Same as sklearn's: sum over distinct thresholds of (R_k - R_{k-1}) * P_k."""
-    o = np.argsort(-s, kind='stable')
-    y, s = y[o], s[o]
-    last = np.r_[np.flatnonzero(np.diff(s)), len(s) - 1]   # end of each tie group
-    tp = np.cumsum(y)[last]
-    prec, rec = tp / (last + 1), tp / y.sum()
-    return float(np.sum(np.diff(np.r_[0, rec]) * prec))
-
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'aws'))
-import config as C  # noqa: E402
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-OUT = os.path.join(HERE, 'out')
-SCORES = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser('~/Desktop/account_scores.csv')
 SEED = 42
-
-# ---- Model 2 rules: same thresholds and points as model2_rules.py ----
-LOOP_LIMIT, LOOP_PTS = 5, 50
-CHAIN_LIMIT, CHAIN_PTS = 3, 30
-FAN_LIMIT, FAN_PTS = 10, 20
-MAX_SCORE = 100
+TOP_ACCOUNTS = 500
 
 
-def rule_score(f):
-    s = (f.loop_count > LOOP_LIMIT) * LOOP_PTS
-    s = s + (f.chain_count > CHAIN_LIMIT) * CHAIN_PTS
-    s = s + ((f.scatter_count > FAN_LIMIT) | (f.gather_count > FAN_LIMIT)) * FAN_PTS
-    return s.clip(upper=MAX_SCORE)
+def rule_score(motifs: pd.DataFrame) -> np.ndarray:
+    """0 to 100 points from fixed limits. Accounts with equal points rank by total activity."""
+    loops = motifs.loops2 + motifs.loops3
+    points = (
+        50 * (loops > 5)
+        + 30 * (motifs.chains > 3)
+        + 20 * ((motifs.scatter > 10) | (motifs.gather > 10))
+    )
+    activity = (loops + motifs.chains + motifs.scatter + motifs.gather).to_numpy(float)
+    return points.to_numpy(float) + activity / (activity.max() + 1)
 
 
-def evaluate(name, y, s):
-    """Rank by score (highest first, stable), then AP + top-k + deciles."""
-    order = np.argsort(-s, kind='stable')
-    y_r = y[order]
-    n, P = len(y), y.sum()
-    rate = P / n
-    ap = average_precision_score(y, s)
-    row = dict(model=name, rows=n, positives=int(P), pos_rate=rate,
-               ap=ap, x_random=ap / rate)
-    cum = np.cumsum(y_r)
+def ranking(score: np.ndarray) -> np.ndarray:
+    """Row positions from the highest score to the lowest. Ties keep their input order."""
+    return np.argsort(-score, kind="stable")
+
+
+def average_precision(label: np.ndarray, score: np.ndarray) -> float:
+    order = ranking(score)
+    ranked_score = score[order]
+    last_of_tie = np.r_[np.flatnonzero(np.diff(ranked_score)), len(score) - 1]
+    hits = np.cumsum(label[order])[last_of_tie]
+    recall = hits / label.sum()
+    return float(np.sum(np.diff(np.r_[0, recall]) * hits / (last_of_tie + 1)))
+
+
+def evaluate(name: str, label: np.ndarray, score: np.ndarray) -> tuple[dict, list[dict]]:
+    """One summary row and ten decile rows for a model."""
+    n, positives = len(label), int(label.sum())
+    rate = positives / n
+    ranked = label[ranking(score)]
+    hits = np.cumsum(ranked)
+    ap = average_precision(label, score)
+    summary = {"model": name, "rows": n, "positives": positives, "pos_rate": rate, "ap": ap, "x_random": ap / rate}
     for pct in (10, 25, 30, 50):
-        k = int(round(n * pct / 100))
-        row[f'precision_top_{pct}pct'] = cum[k - 1] / k
-        row[f'recall_top_{pct}pct'] = cum[k - 1] / P
-        row[f'lift_top_{pct}pct'] = cum[k - 1] / k / rate
+        k = max(1, round(n * pct / 100))
+        summary[f"precision_top_{pct}pct"] = hits[k - 1] / k
+        summary[f"recall_top_{pct}pct"] = hits[k - 1] / positives
+        summary[f"lift_top_{pct}pct"] = hits[k - 1] / k / rate
     for k in (100, 500, 1000):
-        row[f'precision_at_{k}'] = cum[k - 1] / k
-        row[f'recall_at_{k}'] = cum[k - 1] / P
-    dec = []
-    for d, idx in enumerate(np.array_split(np.arange(n), 10), start=1):
-        hits = y_r[idx].sum()
-        dec.append(dict(model=name, decile=d, accounts=len(idx), positives=int(hits),
-                        precision=hits / len(idx), lift=hits / len(idx) / rate,
-                        cum_recall=cum[idx[-1]] / P))
-    return row, dec
+        # A trial dataset can hold fewer than k accounts.
+        found = hits[k - 1] if k <= n else np.nan
+        summary[f"precision_at_{k}"] = found / k
+        summary[f"recall_at_{k}"] = found / positives
+
+    deciles = []
+    for number, rows in enumerate(np.array_split(np.arange(n), 10), start=1):
+        found = int(ranked[rows].sum())
+        deciles.append(
+            {
+                "model": name,
+                "decile": number,
+                "accounts": len(rows),
+                "positives": found,
+                "precision": found / len(rows),
+                "lift": found / len(rows) / rate,
+                "cum_recall": hits[rows[-1]] / positives,
+            }
+        )
+    return summary, deciles
 
 
-def main():
-    os.makedirs(OUT, exist_ok=True)
-    lgb = pd.read_csv(SCORES, dtype={'acct': str})
-    lgb = lgb[lgb.period == 'val']
-    labels = lgb[lgb.model == 'no_taint'][['acct', 'label']]
-
-    m = pd.read_parquet(f's3://{C.BUCKET}/results/neo4j/motifs/period=val/')
-    m = labels.merge(m, on='acct', how='left').fillna(0)
-    assert len(m) == len(labels), 'motif/label account mismatch'
-
-    # Model 2 on real counts (loops = 2-account + 3-account loops)
-    f = pd.DataFrame({'loop_count': m.loops2 + m.loops3, 'chain_count': m.chains,
-                      'scatter_count': m.scatter, 'gather_count': m.gather})
-    raw = rule_score(f).to_numpy(float)
-    activity = f.sum(axis=1).to_numpy(float)
-    # Same tie-break as model2_rules.py: total motif activity within a score.
-    m2 = raw + activity / (activity.max() + 1)
-
-    # Model 3: uniform random, fixed seed
-    m3 = np.random.default_rng(SEED).random(len(m))
-
-    parts = [lgb[['acct', 'model', 'score', 'label']]
-             .replace({'model': {'no_taint': 'm1_lgbm_no_taint',
-                                 'with_taint': 'm1_lgbm_with_taint'}})]
-    for name, s in (('m2_rules', m2), ('m3_random', m3)):
-        parts.append(pd.DataFrame({'acct': m.acct, 'model': name, 'score': s, 'label': m.label}))
-    allp = pd.concat(parts, ignore_index=True)
-    allp.to_csv(os.path.join(OUT, 'model_scores_val.csv'), index=False)
-
-    print('Model 2 raw score distribution (val):')
-    print(pd.Series(raw).value_counts().sort_index(ascending=False).to_string())
-
-    rows, decs = [], []
-    for name, g in allp.groupby('model', sort=True):
-        r, d = evaluate(name, g.label.to_numpy(int), g.score.to_numpy(float))
-        rows.append(r)
-        decs += d
-    summ = pd.DataFrame(rows)
-    summ.to_csv(os.path.join(OUT, 'eval_summary.csv'), index=False)
-    pd.DataFrame(decs).to_csv(os.path.join(OUT, 'eval_deciles.csv'), index=False)
-
-    cols = ['model', 'ap', 'x_random', 'precision_top_10pct', 'recall_top_10pct',
-            'lift_top_10pct', 'precision_at_100', 'precision_at_1000']
-    print('\n' + summ[cols].to_string(index=False, float_format='%.4f'))
-    piv = pd.DataFrame(decs).pivot(index='decile', columns='model', values='lift')
-    print('\nLift by decile:\n' + piv.to_string(float_format='%.2f'))
+def top_accounts(accounts: pd.DataFrame, lightgbm: np.ndarray, rules: np.ndarray) -> pd.DataFrame:
+    rules_rank = np.empty(len(accounts), dtype=int)
+    rules_rank[ranking(rules)] = np.arange(1, len(accounts) + 1)
+    top = ranking(lightgbm)[:TOP_ACCOUNTS]
+    return pd.DataFrame(
+        {
+            "rank": np.arange(1, len(top) + 1),
+            "acct": accounts.acct.to_numpy()[top],
+            "score": lightgbm[top],
+            "label": accounts.label.to_numpy()[top],
+            "rules_rank": rules_rank[top],
+        }
+    )
 
 
-if __name__ == '__main__':
+def illicit_by_shape(accounts: pd.DataFrame) -> pd.DataFrame:
+    """Counts each account once, under the first shape that fits it."""
+    shapes = {
+        "In a 3-account loop": accounts.loops3 > 0,
+        "Two-way partner": accounts.loops2 > 0,
+        "Receives from 10+ accounts": accounts.gather >= 10,
+        "Sends to 10+ accounts": accounts.scatter >= 10,
+    }
+    shape = np.select(list(shapes.values()), list(shapes), default="None of these")
+    counts = accounts.label.groupby(shape).agg(accounts="size", illicit="sum")
+    return counts.reindex([*shapes, "None of these"], fill_value=0).rename_axis("shape").reset_index()
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Compare LightGBM with the baselines on validation accounts.")
+    parser.add_argument("--scores", type=Path, required=True, help="account_scores.csv from steps/train.py")
+    parser.add_argument("--motifs", type=Path, required=True, help="motifs/ from steps/build_graph_features.py")
+    parser.add_argument("--out", type=Path, required=True)
+    args = parser.parse_args()
+
+    scores = pd.read_csv(args.scores, dtype={"acct": str})
+    scores = scores[scores.period == "val"]
+    wide = scores.pivot(index="acct", columns="model", values="score")
+    accounts = scores.loc[scores.model == "no_taint", ["acct", "label"]].reset_index(drop=True)
+    motifs = pd.read_parquet(args.motifs / "period=val")
+    accounts = accounts.merge(motifs, on="acct", how="left", validate="one_to_one").fillna(0)
+
+    models = {
+        "m1_lgbm_no_taint": wide["no_taint"].reindex(accounts.acct).to_numpy(),
+        "m1_lgbm_with_taint": wide["with_taint"].reindex(accounts.acct).to_numpy(),
+        "m2_rules": rule_score(accounts),
+        "m3_random": np.random.default_rng(SEED).random(len(accounts)),
+    }
+    label = accounts.label.to_numpy(int)
+    summaries, deciles = [], []
+    for name, score in models.items():
+        summary, rows = evaluate(name, label, score)
+        summaries.append(summary)
+        deciles += rows
+
+    args.out.mkdir(parents=True, exist_ok=True)
+    summary_table = pd.DataFrame(summaries)
+    summary_table.to_csv(args.out / "eval_summary.csv", index=False)
+    pd.DataFrame(deciles).to_csv(args.out / "eval_deciles.csv", index=False)
+    top_accounts(accounts, models["m1_lgbm_no_taint"], models["m2_rules"]).to_csv(
+        args.out / "q1_top_accounts.csv", index=False
+    )
+    illicit_by_shape(accounts).to_csv(args.out / "q1_shapes_val.csv", index=False)
+    columns = ["model", "ap", "x_random", "recall_top_10pct", "precision_at_100", "precision_at_1000"]
+    print(summary_table[columns].to_string(index=False, float_format="%.4f"))
+    print(f"\nSaved four files to {args.out}")
+
+
+if __name__ == "__main__":
     main()

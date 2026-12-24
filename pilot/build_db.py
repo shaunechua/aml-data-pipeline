@@ -10,7 +10,7 @@ import sys
 import duckdb
 import pandas as pd
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'jobs', 'lib'))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'steps'))
 from aml_common.patterns import COLUMNS, parse_file  # noqa: E402
 
 DATA = sys.argv[1]

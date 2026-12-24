@@ -11,8 +11,7 @@ con.execute(f"""COPY (
          count(*) AS n_rows, sum("Is Laundering") AS n_pos
   FROM read_csv('{trans}', header=true, all_varchar=false, auto_detect=true,
                 columns={{'Timestamp':'VARCHAR','fb':'VARCHAR','fa':'VARCHAR','tb':'VARCHAR','ta':'VARCHAR',
-                         'ar':'DOUBLE','rc':'VARCHAR','ap':'DOUBLE','pc':'VARCHAR','pf':'VARCHAR','Is Laundering':'INT'}},
-                skip=1)
+                         'ar':'DOUBLE','rc':'VARCHAR','ap':'DOUBLE','pc':'VARCHAR','pf':'VARCHAR','Is Laundering':'INT'}})
   GROUP BY 1 ORDER BY 1) TO '{out}/daily_counts.csv' (HEADER, DELIMITER ',')""")
 
 # Parse patterns into one row per txn

@@ -9,7 +9,7 @@ import sys
 
 import duckdb
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'jobs', 'lib'))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'steps'))
 from aml_common.tracer import cash_out_ranking, trace  # noqa: E402
 
 DB = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), 'aml.duckdb')
