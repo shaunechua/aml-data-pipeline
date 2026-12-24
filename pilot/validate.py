@@ -206,7 +206,7 @@ def fx_test(daily, archive, output):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--data-dir', type=Path, required=True)
-    parser.add_argument('--output', type=Path, default=Path('poc/results'))
+    parser.add_argument('--output', type=Path, default=Path('pilot/results'))
     parser.add_argument('--ecb', type=Path)
     parser.add_argument('--chunk-size', type=int, default=500000)
     args = parser.parse_args()

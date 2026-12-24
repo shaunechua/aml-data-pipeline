@@ -1,6 +1,6 @@
 """Q2 pilot: corridor risk, the currency-conversion blind spot, and the Basel AML Index test.
 
-Usage: python poc/q2_pilot.py [db_path]   (run build_db.py first)
+Usage: python pilot/q2_pilot.py [db_path]   (run build_db.py first)
 All rates exclude the Sep 17-28 tail, which is ~58% laundering.
 """
 import os

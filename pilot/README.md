@@ -5,9 +5,9 @@ check the plan before building on AWS. DuckDB stands in for Glue/Athena here.
 
 ```
 pip install -r requirements.txt
-python poc/build_db.py /path/to/data      # ~4 min; writes poc/aml.duckdb (gitignored)
-python poc/q2_pilot.py                    # corridors, conversion blind spot, Basel test
-python poc/q1_pilot.py                    # tracer vs Patterns.txt
+python pilot/build_db.py /path/to/data      # ~4 min; writes pilot/aml.duckdb (gitignored)
+python pilot/q2_pilot.py                    # corridors, conversion blind spot, Basel test
+python pilot/q1_pilot.py                    # tracer vs Patterns.txt
 ```
 
 `/path/to/data` holds `{HI,LI}-Medium_Trans.csv`, `{HI,LI}-Medium_accounts.csv` and

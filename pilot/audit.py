@@ -13,7 +13,7 @@ from validate import COLS, DTYPES, pattern_analysis, patterns
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--data-dir', type=Path, required=True)
-    parser.add_argument('--output', type=Path, default=Path('poc/results'))
+    parser.add_argument('--output', type=Path, default=Path('pilot/results'))
     args = parser.parse_args()
     out = args.output
     findings = {}

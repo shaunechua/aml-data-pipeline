@@ -1,6 +1,6 @@
 """Q1 pilot: run the tracer on all laundering edges and score it against Patterns.txt.
 
-Usage: python poc/q1_pilot.py [db_path]   (run build_db.py first)
+Usage: python pilot/q1_pilot.py [db_path]   (run build_db.py first)
 """
 import collections
 import os
@@ -9,7 +9,7 @@ import sys
 
 import duckdb
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'glue', 'lib'))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'jobs', 'lib'))
 from aml_common.tracer import cash_out_ranking, trace  # noqa: E402
 
 DB = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), 'aml.duckdb')

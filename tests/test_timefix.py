@@ -1,10 +1,7 @@
-import os
-import sys
 from datetime import datetime
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'glue', 'lib'))
-from aml_common.patterns import parse_lines  # noqa: E402
-from aml_common.timefix import fix_attempt, fix_patterns, summarise  # noqa: E402
+from aml_common.patterns import parse_lines
+from aml_common.timefix import fix_attempt, fix_patterns, summarise
 
 
 def t(h):

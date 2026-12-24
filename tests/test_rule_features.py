@@ -1,13 +1,10 @@
-import os
-import sys
 from datetime import date, datetime, timezone
 from decimal import Decimal
 
 import pytest
 
 pytest.importorskip("pyspark")
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'glue'))
-from rule_features import (  # noqa: E402
+from rule_features import (
     Period, edges, features_abd, parse_periods, period_days, prepare, rule_a, rule_b, rule_d, stage,
     unpriced_currencies, usd_rates,
 )

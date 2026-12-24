@@ -1,6 +1,6 @@
 """Build the local pilot DuckDB from the full HI/LI Medium files.
 
-Usage: python poc/build_db.py <data_dir> [db_path]
+Usage: python pilot/build_db.py <data_dir> [db_path]
 <data_dir> must contain {HI,LI}-Medium_Trans.csv, {HI,LI}-Medium_accounts.csv and
 {HI,LI}-Medium_Patterns.txt. Takes ~4 minutes and ~14 GB RAM on a laptop.
 """
@@ -10,7 +10,7 @@ import sys
 import duckdb
 import pandas as pd
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'glue', 'lib'))
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'jobs', 'lib'))
 from aml_common.patterns import COLUMNS, parse_file  # noqa: E402
 
 DATA = sys.argv[1]

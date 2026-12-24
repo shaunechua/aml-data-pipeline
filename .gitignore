@@ -16,12 +16,14 @@ __pycache__/
 *.parquet
 *.duckdb
 *.duckdb.wal
-/poc/results/
-/q1b-split/out/*.csv
-/q1d-eval/out/
+/data/
+/infra/settings.ps1
+/infra/rendered/
+/pilot/results/
 
 # Small, intentional data files
 !sample_data/*.csv
-!poc/basel_2025.csv
+!pilot/basel_2025.csv
+!sql/reference/*.csv
 !dashboard/data/*.csv
 !requirements.txt

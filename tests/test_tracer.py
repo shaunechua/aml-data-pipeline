@@ -1,9 +1,6 @@
-import os
-import sys
 from datetime import datetime, timedelta
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'glue', 'lib'))
-from aml_common.tracer import cash_out_ranking, trace  # noqa: E402
+from aml_common.tracer import cash_out_ranking, trace
 
 T0 = datetime(2022, 9, 1)
 

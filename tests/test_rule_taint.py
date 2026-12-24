@@ -1,11 +1,8 @@
-import os
-import sys
 
 import pytest
 
 pytest.importorskip("pyspark")
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'glue'))
-from rule_taint import hit_cutoffs, seeds, taint, train_hits_per_rule, with_taint  # noqa: E402
+from rule_taint import hit_cutoffs, seeds, taint, train_hits_per_rule, with_taint
 
 FEATURES_SCHEMA = 'period string, acct string, fan_ratio double, flow_match double, chain_score double'
 EDGES_SCHEMA = 'period string, src string, dst string, usd double'

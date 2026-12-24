@@ -21,7 +21,7 @@ import sys
 
 import boto3
 
-sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'glue', 'lib'))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'jobs', 'lib'))
 import config as C  # noqa: E402
 from aml_common.patterns import parse_file  # noqa: E402
 from aml_common.timefix import fix_patterns, summarise  # noqa: E402
