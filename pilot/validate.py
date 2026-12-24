@@ -81,7 +81,6 @@ def scan(path, output, groups, chunk_size):
     start, end = None, None
     for n, df in enumerate(pd.read_csv(path, names=COLS, header=0, dtype=DTYPES,
                                       chunksize=chunk_size), 1):
-        date = df.timestamp.str[:10]
         conversion = df.payment_currency != df.receiving_currency
         illicit = df.label == 1
         totals['rows'] += len(df)

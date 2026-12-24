@@ -1,0 +1,39 @@
+[project]
+name = "ibm-transactions"
+version = "0.1.0"
+description = "Finds money laundering patterns in the IBM transactions dataset"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "boto3>=1.43.114",
+    "duckdb",
+    "pandas",
+    "scipy",
+]
+
+[dependency-groups]
+dev = [
+    "pyrefly",
+    "pytest",
+    # Same Spark version as AWS Glue 5.0.
+    "pyspark==3.5.*",
+    "ruff",
+]
+
+# Keeps private package servers from a developer's own uv settings out of uv.lock.
+[[tool.uv.index]]
+url = "https://pypi.org/simple"
+default = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+
+[tool.ruff.lint]
+# Syntax errors, undefined names and unused code. Style rules are left out for now.
+select = ["E9", "F"]
+
+[tool.pyrefly]
+project-includes = ["glue", "tests"]
+search-path = ["glue", "glue/lib"]
+# Exists only inside AWS Glue.
+ignore-missing-imports = ["awsglue.*"]
