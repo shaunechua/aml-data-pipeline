@@ -8,8 +8,7 @@
   },
   "DefaultArguments": {
     "--TempDir": "s3://${AML_BUCKET}/tmp/",
-    "--enable-metrics": "true",
-    "--enable-continuous-cloudwatch-log": "true"
+    "--enable-metrics": "true"
   },
   "GlueVersion": "5.0",
   "WorkerType": "G.1X",

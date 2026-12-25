@@ -75,8 +75,8 @@ with tab1:
                 "than money that stays in one country.")
     flagged, caught = df["flagged"].sum(), df["caught"].sum()
     if flagged:
-        c2.caption(f"For comparison, simple transfer rules (fan-in and fan-out in Athena, "
-                   f"chains and cycles in Neo4j) raise {flagged:,.0f} alerts at "
+        c2.caption(f"For comparison, simple transfer rules (fan-in, fan-out, "
+                   f"chains and cycles) raise {flagged:,.0f} alerts at "
                    f"{caught / flagged:.1%} precision.")
 
 # ---------------------------------------------------------------- tab 2
@@ -152,5 +152,5 @@ with tab4:
     st.plotly_chart(fig, use_container_width=True)
     st.caption(f"Blank cells: no corridor, or fewer than {min_txns:,} transactions.")
 
-footer("Source: Athena is459_aml.q2_corridors (all 28 days), with Basel AML Index scores "
-       "from s3://…/reference/basel_scores/.")
+footer("Source: sql/reports/q2_corridors.sql, all 28 days, with Basel AML Index scores from "
+       "sql/reference/basel_scores.csv.")

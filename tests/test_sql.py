@@ -26,17 +26,16 @@ def statements(path: Path) -> list[str]:
     return [s.strip() for s in re.sub(r"--.*", "", text).split(";") if s.strip()]
 
 
-def run(con: duckdb.DuckDBPyConnection, name: str) -> pd.DataFrame | None:
+def run(con: duckdb.DuckDBPyConnection, name: str) -> duckdb.DuckDBPyConnection:
     """Runs one file. The test itself supplies the tables that Athena would read from S3."""
     sql = statements(ROOT / "sql" / name)
     external = {m[1] for s in sql if (m := re.match(r"CREATE EXTERNAL TABLE (\w+)", s))}
-    result = None
     for statement in sql:
         if statement.startswith(("CREATE EXTERNAL", "MSCK")) or statement.split()[-1] in external:
             continue
         statement = re.sub(r"WITH \(format = .*?\) AS", "AS", statement, flags=re.DOTALL)
-        result = con.execute(sqlglot.transpile(statement, read="athena", write="duckdb")[0])
-    return result.df() if result and result.description else None
+        con.execute(sqlglot.transpile(statement, read="athena", write="duckdb")[0])
+    return con
 
 
 def transaction(number, when, sender, receiver, amount=100.0, laundering=0, payment_format="ACH"):
@@ -167,10 +166,10 @@ def test_cashout_ranking_follows_money_to_the_account_where_it_stays(alerts):
     con, _ = alerts(fan(10) + hub_pays_sink)
     run(con, "06_q1_cashout.sql")
 
-    top = run(con, "reports/q1_top100.sql").set_index("acct")
+    top = run(con, "reports/q1_top100.sql").df().set_index("acct")
     assert top.sink_score["001|SINK"] == 3.0 and top.min_hop["001|SINK"] == 1
     assert top.sink_score["001|HUB"] == 2.5
-    precision = run(con, "reports/q1_precision.sql").iloc[0]
+    precision = run(con, "reports/q1_precision.sql").df().iloc[0]
     assert (precision.ranked_accounts, precision.hits, precision.precision_pct) == (2, 1, 50.0)
 
 
@@ -185,14 +184,14 @@ def test_corridors_take_the_country_from_the_bank_name(alerts):
     con.execute(f"CREATE TABLE basel_scores AS SELECT * FROM read_csv('{(ROOT / 'sql/reference/basel_scores.csv').as_posix()}', all_varchar = true)")
     run(con, "07_q2_corridors.sql")
 
-    report = run(con, "reports/q2_corridors.sql")
+    report = run(con, "reports/q2_corridors.sql").df()
     corridors = {(r.from_country, r.to_country): (r.txns, r.laundering) for r in report.itertuples()}
     assert corridors == {("China", "United States"): (1, 1), ("Crypto (no country)", "Crypto (no country)"): (1, 0)}
     assert report.set_index("from_country").from_basel_score["China"] == 6.69
     published = pd.read_csv(ROOT / "dashboard" / "data" / "q2_corridors.csv", nrows=0)
     assert list(report.columns) == list(published.columns)
 
-    scopes = run(con, "reports/q2_summary.sql").query("dimension == 'scope'").set_index("grp").txns.to_dict()
+    scopes = run(con, "reports/q2_summary.sql").df().query("dimension == 'scope'").set_index("grp").txns.to_dict()
     assert scopes == {"cross-border": 1, "involves crypto": 1}
 
 

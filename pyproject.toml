@@ -6,19 +6,31 @@ readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
     "boto3>=1.43.114",
-    "duckdb",
-    "pandas",
+    "lightgbm",
+    "numpy",
+    "pandas>=2.0",
+    "pyarrow",
     "scipy",
 ]
 
 [dependency-groups]
+dashboard = [
+    "plotly==5.24.1",
+    "streamlit==1.39.0",
+]
 dev = [
+    "duckdb",
     "pyrefly",
     "pytest",
     # Same Spark version as AWS Glue 5.0.
     "pyspark==3.5.*",
     "ruff",
+    # Translates the Athena SQL so that the tests can run it in DuckDB.
+    "sqlglot",
 ]
+
+[tool.uv]
+default-groups = ["dashboard", "dev"]
 
 # Keeps private package servers from a developer's own uv settings out of uv.lock.
 [[tool.uv.index]]
@@ -27,13 +39,14 @@ default = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+pythonpath = ["jobs", "steps"]
 
 [tool.ruff.lint]
 # Syntax errors, undefined names and unused code. Style rules are left out for now.
 select = ["E9", "F"]
 
 [tool.pyrefly]
-project-includes = ["glue", "tests"]
-search-path = ["glue", "glue/lib"]
+project-includes = ["jobs", "steps", "tests"]
+search-path = ["jobs", "steps"]
 # Exists only inside AWS Glue.
 ignore-missing-imports = ["awsglue.*"]

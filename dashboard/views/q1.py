@@ -58,7 +58,8 @@ with tab1:
         hide_index=True, use_container_width=True)
     c2.markdown(
         "**Takeaway:** LightGBM beats both baselines on every measure. Adding taint "
-        "(closeness to suspicious money) did not help."
+        "(closeness to suspicious money) made little difference: slightly worse at the very top "
+        "of the list, slightly better further down."
     )
     c2.caption("Accuracy is not used: calling every account innocent would already be "
                f"{100 * (1 - lgb.pos_rate):.2f}% accurate and catch nobody.")
@@ -147,10 +148,9 @@ with tab4:
         hide_index=True, use_container_width=True)
     c2.markdown(
         "**Takeaway:** accounts in a 3-account loop are illicit far more often than average. "
-        "These graph shapes drive the fixed-rules baseline and the scheme grouping; "
+        "These graph shapes feed the fixed-rules baseline; "
         "LightGBM uses the rule clues instead. Each account is counted once, in its "
         "first matching shape from the top."
     )
 
-footer("Sources: q1d-eval/run_models.py (eval_summary, eval_deciles, top accounts); "
-       "Athena is459_aml.graph_motifs joined to gbm_account_labels (graph shapes), validation period.")
+footer("Source: steps/evaluate.py, validation period.")

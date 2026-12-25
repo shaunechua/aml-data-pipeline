@@ -183,7 +183,7 @@ report = {
     "reject_reasons": reasons,
 }
 
-print("========== IS459 DATA QUALITY REPORT ==========")
+print("============= DATA QUALITY REPORT =============")
 print(json.dumps(report, indent=2, default=str))
 print("===============================================")
 

@@ -20,8 +20,8 @@ c1, c2 = st.columns(2, gap="large")
 with c1:
     st.subheader("Q1 · Can we spot laundering accounts?")
     st.markdown(
-        "LightGBM ranks every account from most to least suspicious, using rule clues "
-        "built in Glue, and we check how many real launderers land near the top."
+        "LightGBM ranks every account from most to least suspicious, using scores from "
+        "simple rules. We check how many real launderers land near the top."
     )
     k = st.columns(2)
     k[0].metric("Launderers caught in the top 10%", f"{100 * lgb.recall_top_10pct:.0f}%",
@@ -31,7 +31,7 @@ with c1:
                 f"rules {100 * rules.precision_at_100:.0f} · random {100 * rnd.precision_at_100:.0f}",
                 delta_color="off")
     st.markdown(f"**Answer:** yes. LightGBM is **{lgb.x_random:.1f}× better than random** "
-                f"and about twice as good as fixed rules.")
+                f"and {lgb.x_random / rules.x_random:.1f}× better than fixed rules, measured by average precision.")
     st.page_link("views/q1.py", label="Open Q1", icon="➡️")
 
 with c2:

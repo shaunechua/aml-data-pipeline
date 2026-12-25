@@ -54,6 +54,10 @@ def count_three_loops(src: np.ndarray, dst: np.ndarray, n: int) -> np.ndarray:
     return loops // 3  # each loop is found once from each of its three edges
 
 
+def read_edges(rule_features: Path, period: str) -> pd.DataFrame:
+    return pd.read_parquet(rule_features / "edges" / f"period={period}", columns=["src", "dst"])
+
+
 def shapes(edges: pd.DataFrame) -> pd.DataFrame:
     """Shape counts per account. `edges` holds unique src, dst pairs without self-transfers."""
     src, dst, accounts = index_accounts(edges)
@@ -116,7 +120,7 @@ def main() -> None:
 
     summary = {}
     for period in PERIODS:
-        edges = pd.read_parquet(args.rule_features / "edges" / f"period={period}", columns=["src", "dst"])
+        edges = read_edges(args.rule_features, period)
         motifs = shapes(edges)
         folder = args.out / "motifs" / f"period={period}"
         folder.mkdir(parents=True, exist_ok=True)
@@ -129,12 +133,11 @@ def main() -> None:
         }
         print(period, summary[period], flush=True)
 
-    # PERIODS ends with test, so `edges` holds the test edges here.
     features = pd.read_parquet(
         args.rule_features / "features" / "period=test", columns=["acct", *SCORE_MAX]
     )
     flagged = flagged_accounts(features)
-    groups = schemes(edges, flagged)
+    groups = schemes(read_edges(args.rule_features, "test"), flagged)
     (args.out / "schemes").mkdir(parents=True, exist_ok=True)
     groups.to_parquet(args.out / "schemes" / "schemes.parquet", index=False)
     summary["schemes"] = {
