@@ -19,13 +19,16 @@ dashboard = [
     "streamlit==1.39.0",
 ]
 dev = [
-    "duckdb",
+    { include-group = "local" },
     "pyrefly",
     "pytest",
     # Same Spark version as AWS Glue 5.0.
     "pyspark==3.5.*",
     "ruff",
-    # Translates the Athena SQL so that the tests can run it in DuckDB.
+]
+# Runs the Athena SQL without AWS. sqlglot translates it for DuckDB.
+local = [
+    "duckdb",
     "sqlglot",
 ]
 
@@ -73,7 +76,7 @@ allowed-confusables = ["×", "–"]
 "pilot/**" = ["S101", "S608"]
 
 [tool.pyrefly]
-project-includes = ["jobs", "steps", "tests"]
+project-includes = ["jobs", "local", "steps", "tests"]
 search-path = [".", "steps"]
 # Exists only inside AWS Glue.
 ignore-missing-imports = ["awsglue.*"]

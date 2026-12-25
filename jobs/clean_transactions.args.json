@@ -1,6 +1,5 @@
 {
-  "--BUCKET": "${AML_BUCKET}",
-  "--INPUT_KEY": "raw/${AML_DATASET}/${AML_DATASET}_Trans.csv",
-  "--OUTPUT_PREFIX": "processed",
-  "--ID_PREFIX": "${AML_ID_PREFIX}"
+  "--input_path": "s3://${AML_BUCKET}/raw/${AML_DATASET}/${AML_DATASET}_Trans.csv",
+  "--output_path": "s3://${AML_BUCKET}/processed/",
+  "--id_prefix": "${AML_ID_PREFIX}"
 }

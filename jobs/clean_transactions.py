@@ -12,7 +12,7 @@ from pyspark.sql.types import StringType, StructField, StructType
 # 0. Setup: paths come in as job parameters, so the same script
 #    runs on the test sample and on the full file
 # ------------------------------------------------------------
-args = getResolvedOptions(sys.argv, ["JOB_NAME", "BUCKET", "INPUT_KEY", "OUTPUT_PREFIX", "ID_PREFIX"])
+args = getResolvedOptions(sys.argv, ["JOB_NAME", "input_path", "output_path", "id_prefix"])
 
 sc = SparkContext.getOrCreate()
 glue_context = GlueContext(sc)
@@ -24,13 +24,12 @@ spark.conf.set("spark.sql.session.timeZone", "UTC")
 # next format in step 3.
 spark.conf.set("spark.sql.legacy.timeParserPolicy", "CORRECTED")
 
-BUCKET = args["BUCKET"]
-INPUT_PATH = f"s3://{BUCKET}/{args['INPUT_KEY']}"
-OUT = f"s3://{BUCKET}/{args['OUTPUT_PREFIX'].strip('/')}"
+INPUT_PATH = args["input_path"]
+OUT = args["output_path"].rstrip("/")
 OUTPUT_PATH = f"{OUT}/transactions/"
 REJECTED_PATH = f"{OUT}/rejected/"
 REPORT_PATH = f"{OUT}/dq_report/"
-ID_PREFIX = args["ID_PREFIX"]
+ID_PREFIX = args["id_prefix"]
 
 print("Input :", INPUT_PATH)
 print("Output:", OUT)

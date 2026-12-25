@@ -41,6 +41,7 @@ flowchart TD
 | `jobs/` | Glue jobs, each with its settings (`<job>.json`) and flags (`<job>.args.json`) |
 | `sql/` | Athena queries, numbered in the order they run, and reports in `reports/` |
 | `steps/` | Python scripts that run on your computer, using files copied from S3 |
+| `local/` | The scripts that `docker-compose.yml` runs to test the pipeline on your computer |
 | `dashboard/` | The Streamlit app and the HI-Medium results |
 | `pilot/` | Earlier experiments, kept for reference |
 
@@ -54,7 +55,19 @@ uv run streamlit run dashboard/app.py
 
 ## Run the pipeline
 
-The [AWS CLI guide](docs/aws-cli-guide.md) covers setup, each step, and the flags for each job. For local testing, put the three HI-Small files directly in `data/raw/`.
+The [AWS CLI guide](docs/aws-cli-guide.md) covers setup, each step, and the flags for each job.
+
+## Test it on your computer
+
+Use HI-Small for local development and demos. Docker Compose runs the Spark jobs in [AWS's Glue image](https://docs.aws.amazon.com/glue/latest/dg/develop-local-docker-image.html). You'll need Docker with Linux containers. The local run needs no AWS account.
+
+Put `HI-Small_Trans.csv`, `HI-Small_Patterns.txt`, and `HI-Small_accounts.csv` in `data/raw/`. Then run:
+
+```bash
+docker compose up
+```
+
+The first run downloads about 5 GB of images. The Glue jobs go first. A second container then does the rest, using DuckDB for the Athena queries. All the output goes to `data/local/`.
 
 ## Run the checks
 

@@ -335,6 +335,10 @@ dev = [
     { name = "ruff" },
     { name = "sqlglot" },
 ]
+local = [
+    { name = "duckdb" },
+    { name = "sqlglot" },
+]
 
 [package.metadata]
 requires-dist = [
@@ -357,6 +361,10 @@ dev = [
     { name = "pyspark", specifier = "==3.5.*" },
     { name = "pytest" },
     { name = "ruff" },
+    { name = "sqlglot" },
+]
+local = [
+    { name = "duckdb" },
     { name = "sqlglot" },
 ]
 

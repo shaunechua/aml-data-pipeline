@@ -1,3 +1,6 @@
+import csv
+
+from jobs.parse_patterns import parse
 from steps.aml_common.patterns import parse_lines
 
 SAMPLE = """BEGIN LAUNDERING ATTEMPT - STACK
@@ -23,3 +26,14 @@ def test_parses_attempts_types_and_params():
 def test_keeps_zero_padded_bank_ids_as_strings():
     row = next(parse_lines(SAMPLE.splitlines()))
     assert row[4] == '00952' and row[5] == '8139F54E0' and row[10] == 5331.44
+
+
+def test_glue_job_writes_one_row_per_transaction_and_counts_lines_it_cannot_read():
+    rows, counts = parse("stray line\n" + SAMPLE.replace("\n", "\r\n"))
+    table = list(csv.reader(rows.splitlines()))
+    assert [(r[0], r[1], r[2]) for r in table] == [
+        ("1", "STACK", ""), ("1", "STACK", ""), ("2", "CYCLE", "Max 3 hops"), ("3", "FAN-OUT", "Max 2-degree Fan-Out"),
+    ]
+    assert table[0][3:6] == ["2022/09/01 05:14", "00952", "8139F54E0"]
+    assert counts["lines_written"] == 4
+    assert counts["lines_skipped"] == 1

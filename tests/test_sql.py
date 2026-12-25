@@ -9,29 +9,15 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 import pytest
-import sqlglot
+
+from local.athena import run_sql, settings
 
 ROOT = Path(__file__).parent.parent
-# Everything before "else" is the names and the HI-Medium dates.
-HI_MEDIUM = (ROOT / "infra" / "settings.example.sh").read_text(encoding="utf-8").split("\nelse\n")[0]
-SETTINGS = dict(re.findall(r"^\s*export (AML_\w+)=(\S+)", HI_MEDIUM, flags=re.MULTILINE))
+SETTINGS = settings("HI-Medium")
 
 
-def statements(path: Path) -> list[str]:
-    text = re.sub(r"\$\{(AML_\w+)\}", lambda m: SETTINGS[m[1]], path.read_text(encoding="utf-8"))
-    return [s.strip() for s in re.sub(r"--.*", "", text).split(";") if s.strip()]
-
-
-def run(con: duckdb.DuckDBPyConnection, name: str) -> duckdb.DuckDBPyConnection:
-    """Runs one file. The test itself supplies the tables that Athena would read from S3."""
-    sql = statements(ROOT / "sql" / name)
-    external = {m[1] for s in sql if (m := re.match(r"CREATE EXTERNAL TABLE (\w+)", s))}
-    for statement in sql:
-        if statement.startswith(("CREATE EXTERNAL", "MSCK")) or statement.split()[-1] in external:
-            continue
-        statement = re.sub(r"WITH \(format = .*?\) AS", "AS", statement, flags=re.DOTALL)
-        con.execute(sqlglot.transpile(statement, read="athena", write="duckdb")[0])
-    return con
+def run(con, name):
+    return run_sql(con, name, SETTINGS)
 
 
 def transaction(number, when, sender, receiver, amount=100.0, laundering=0, payment_format="ACH"):

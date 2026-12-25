@@ -70,8 +70,6 @@ In the AWS console, open your bucket in S3 and upload the raw files. Keep the fi
 
 For HI-Medium, replace `HI-Small` with `HI-Medium` in both the file and folder names. The accounts file needs a folder of its own because Athena reads every file it finds in a table's folder.
 
-For local testing, put the same three HI-Small files directly in `data/raw/`. Git ignores that folder.
-
 The pipeline also needs the Basel AML Index scores, which rate each country's money laundering risk. They are already in this repo:
 
 ```bash
@@ -195,10 +193,9 @@ Each job reads its flags from `jobs/<job>.args.json`. Values that look like `${A
 
 | Job | Flag | Meaning |
 |---|---|---|
-| `clean_transactions` | `--BUCKET` | Bucket name, without `s3://` |
-| | `--INPUT_KEY` | Path of the raw transactions CSV in the bucket |
-| | `--OUTPUT_PREFIX` | Folder for the `transactions/`, `rejected/`, and `dq_report/` output |
-| | `--ID_PREFIX` | Text at the start of every transaction ID |
+| `clean_transactions` | `--input_path` | The raw transactions CSV |
+| | `--output_path` | Folder for the `transactions/`, `rejected/`, and `dq_report/` output |
+| | `--id_prefix` | Text at the start of every transaction ID |
 | `parse_patterns` | `--BUCKET` | Bucket name, without `s3://` |
 | | `--INPUT_KEY` | Path of the raw patterns file in the bucket |
 | | `--OUTPUT_KEY` | Path of the CSV that it writes |
