@@ -12,13 +12,9 @@ import pytest
 import sqlglot
 
 ROOT = Path(__file__).parent.parent
-SETTINGS = dict(
-    re.findall(
-        r"^\$env:(AML_\w+)\s*=\s*'([^']*)'",
-        (ROOT / "infra" / "settings.example.ps1").read_text(encoding="utf-8"),
-        flags=re.MULTILINE,
-    )
-)
+# Everything before "else" is the names and the HI-Medium dates.
+HI_MEDIUM = (ROOT / "infra" / "settings.example.ps1").read_text(encoding="utf-8").split("} else {")[0]
+SETTINGS = dict(re.findall(r"^\s*\$env:(AML_\w+)\s*=\s*'([^']*)'", HI_MEDIUM, flags=re.MULTILINE))
 
 
 def statements(path: Path) -> list[str]:

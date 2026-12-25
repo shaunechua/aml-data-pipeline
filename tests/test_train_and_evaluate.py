@@ -1,10 +1,10 @@
 import sys
 
-import evaluate
 import numpy as np
 import pandas as pd
 import pytest
-import train
+
+from steps import evaluate, train
 
 
 @pytest.fixture

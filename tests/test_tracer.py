@@ -1,6 +1,6 @@
 from datetime import datetime, timedelta
 
-from aml_common.tracer import cash_out_ranking, trace
+from steps.aml_common.tracer import cash_out_ranking, trace
 
 T0 = datetime(2022, 9, 1)
 

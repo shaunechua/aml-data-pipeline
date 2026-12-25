@@ -39,7 +39,7 @@ default = true
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-pythonpath = ["jobs", "steps"]
+pythonpath = ["."]
 
 [tool.ruff.lint]
 # Syntax errors, undefined names and unused code. Style rules are left out for now.
@@ -47,6 +47,6 @@ select = ["E9", "F"]
 
 [tool.pyrefly]
 project-includes = ["jobs", "steps", "tests"]
-search-path = ["jobs", "steps"]
+search-path = [".", "steps"]
 # Exists only inside AWS Glue.
 ignore-missing-imports = ["awsglue.*"]

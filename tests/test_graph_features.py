@@ -1,5 +1,5 @@
 import pandas as pd
-from build_graph_features import flagged_accounts, schemes, shapes
+from steps.build_graph_features import flagged_accounts, schemes, shapes
 
 
 def edges(*pairs):

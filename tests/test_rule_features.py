@@ -4,7 +4,7 @@ from decimal import Decimal
 import pytest
 
 pytest.importorskip("pyspark")
-from rule_features import (
+from jobs.rule_features import (
     Period, edges, features_abd, parse_periods, period_days, prepare, rule_a, rule_b, rule_d, stage,
     unpriced_currencies, usd_rates,
 )

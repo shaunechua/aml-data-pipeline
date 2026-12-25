@@ -43,7 +43,7 @@ function Start-AmlJob([string]$Name, [Parameter(ValueFromRemainingArguments)][st
 # -SaveTo downloads the result of the last statement as CSV.
 function Invoke-AmlSql([string]$Path, [string]$SaveTo) {
     $rendered = (Expand-AmlFile $Path) -replace '^file://', ''
-    $statements = ([IO.File]::ReadAllText($rendered) -replace '--[^\r\n]*', '') -split ';' | Where-Object { $_.Trim() }
+    $statements = ([IO.File]::ReadAllText($rendered) -replace '(?m)^\s*--.*$', '') -split ';' | Where-Object { $_.Trim() }
     $number = 0
     foreach ($statement in $statements) {
         $number++
