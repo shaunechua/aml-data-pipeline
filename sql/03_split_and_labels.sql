@@ -1,5 +1,5 @@
 -- Train, validation and test periods, and which accounts were illicit in each one.
--- The dates come from infra/settings.ps1, which also feeds jobs/rule_features.args.json.
+-- The dates come from infra/settings.sh, which also feeds jobs/rule_features.args.json.
 -- pilot/split_choice/RESULTS.md explains how they were chosen.
 
 DROP TABLE IF EXISTS gbm_split;

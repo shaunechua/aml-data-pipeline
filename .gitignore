@@ -8,6 +8,8 @@ __pycache__/
 *.py[cod]
 .DS_Store
 .env
+.vscode/
+/convo-context/
 
 # Full input datasets and generated outputs
 *.csv
@@ -17,7 +19,7 @@ __pycache__/
 *.duckdb
 *.duckdb.wal
 /data/
-/infra/settings.ps1
+/infra/settings.sh
 /infra/rendered/
 /pilot/results/
 

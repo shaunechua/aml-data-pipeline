@@ -13,8 +13,8 @@ import sqlglot
 
 ROOT = Path(__file__).parent.parent
 # Everything before "else" is the names and the HI-Medium dates.
-HI_MEDIUM = (ROOT / "infra" / "settings.example.ps1").read_text(encoding="utf-8").split("} else {")[0]
-SETTINGS = dict(re.findall(r"^\s*\$env:(AML_\w+)\s*=\s*'([^']*)'", HI_MEDIUM, flags=re.MULTILINE))
+HI_MEDIUM = (ROOT / "infra" / "settings.example.sh").read_text(encoding="utf-8").split("\nelse\n")[0]
+SETTINGS = dict(re.findall(r"^\s*export (AML_\w+)=(\S+)", HI_MEDIUM, flags=re.MULTILINE))
 
 
 def statements(path: Path) -> list[str]:

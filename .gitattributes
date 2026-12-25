@@ -1,0 +1,2 @@
+# Bash on Windows cannot run a script that has Windows line endings.
+*.sh text eol=lf
