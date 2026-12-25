@@ -11,7 +11,7 @@ run_job() {
     sed "s#s3://$AML_BUCKET#file:///bucket#g")
   echo "=== $1"
   # $flags has no quotes so that it splits into separate arguments.
-  spark-submit --driver-memory 4g "jobs/$1.py" --JOB_NAME "$1" $flags
+  spark-submit --driver-memory 3g "jobs/$1.py" --JOB_NAME "$1" $flags
 }
 
 run_job clean_transactions
