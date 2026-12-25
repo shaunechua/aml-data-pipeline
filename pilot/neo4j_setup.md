@@ -1,4 +1,7 @@
-# Comprehensive Neo4j EC2 Instance Setup Guide
+# Neo4j on EC2 (archived)
+
+> This is how the original project set up Neo4j. The graph work is now done by
+> `steps/build_graph_features.py` and `sql/05_rule_alerts.sql`.
 
 This guide details how to provision, configure, and initialize a secure Neo4j graph database instance on AWS EC2, complete with IAM permissions, security hardening, and bulk data loading procedures.
 
@@ -17,14 +20,14 @@ This guide details how to provision, configure, and initialize a secure Neo4j gr
 ## 2. Infrastructure Setup (AWS Console / Terraform)
 
 ### A. Create the IAM Role
-Create an IAM role named **`is459-aml-neo4j-ec2-role`** and attach the following:
+Create an IAM role named **`aml-neo4j-ec2-role`** and attach the following:
 1. **`AmazonSSMManagedInstanceCore`**: Enables remote management via the AWS Systems Manager console without needing an SSH key pair.
 2. **Custom S3 Policy**: Restricts read access strictly to your data bucket and write access to your results bucket:
    * Read: `arn:aws:s3:::your-bucket-name/exports/neo4j/*`
    * Write: `arn:aws:s3:::your-bucket-name/results/neo4j/*`
 
 ### B. Create the Security Group
-Create a security group named **`is459-neo4j-sg`**:
+Create a security group named **`aml-neo4j-sg`**:
 * **Inbound Rules:** None (completely locked down from the public internet).
 * **Outbound Rules:** Standard full outbound access (or restricted to S3 VPC endpoints if required by compliance).
 
@@ -34,8 +37,8 @@ Launch the EC2 instance with these parameters:
 * **Instance Type:** `r5.xlarge`
 * **Storage:** 30 GB gp3 root volume
 * **Key Pair:** None
-* **IAM Instance Profile:** `is459-aml-neo4j-ec2-role`
-* **Security Group:** `is459-neo4j-sg`
+* **IAM Instance Profile:** `aml-neo4j-ec2-role`
+* **Security Group:** `aml-neo4j-sg`
 
 ---
 

@@ -1,42 +1,79 @@
-# AML Blind Spots — IS459 Group 2
+# AML blind spots
 
-Code and supporting results for analyzing blind spots in the [IBM Transactions for Anti Money Laundering dataset](https://www.kaggle.com/datasets/ealtman2019/ibm-transactions-for-anti-money-laundering-aml/data). 
+This project looks for money laundering in 32 million bank transfers. The data is cleaned and scored with AWS Glue and Athena, a LightGBM model ranks the accounts, and a Streamlit dashboard shows the results.
 
-## What is included
+The data is IBM's synthetic [Transactions for Anti Money Laundering](https://www.kaggle.com/datasets/ealtman2019/ibm-transactions-for-anti-money-laundering-aml). The results here use HI-Medium, which covers September 2022. We asked two questions:
 
-- `glue/`: shared parsing, timestamp, and tracing logic plus account rule feature and taint jobs.
-- `q1/`, `q1b-split/`, `q1c-graph/`, `q1d-eval/`: cash-out query, temporal split, graph features, and model comparison scripts. The split choice and measurements are in [`q1b-split/out/RESULTS.md`](q1b-split/out/RESULTS.md).
-- `LightGBM_Final.ipynb`: model development notebook.
-- `dashboard/`: Streamlit presentation app with the small prepared result tables needed to run it. See [`dashboard/README.md`](dashboard/README.md).
-- `poc/`: DuckDB pilot and validation scripts. See [`poc/README.md`](poc/README.md).
-- `aws/`: AWS configuration and timestamp correction utilities. See [`aws/README.md`](aws/README.md).
-- `q2/corridors.sql`: recovered Athena SQL for the bank-country lookup, alert union, and Q2 corridor tables.
-- `Neo4j_setup.md`: graph database setup guide.
-- `sample_data/`: a small HI-Medium transaction sample for local checks.
-- `tests/`: unit tests for shared logic and Glue jobs.
+1. **Can we spot the accounts that launder money?** Yes. Checking the 10% of accounts that LightGBM ranks highest finds 45% of the launderers. A simple score based on how many accounts each one deals with finds 26%, and picking at random finds 10%.
+2. **Which money corridors are risky?** Transfers between countries are 3.5 times as likely to be laundering as transfers within one country. The Basel AML Index, which rates countries by risk, turned out to be a poor guide to which corridors are risky.
 
-## Run locally
+The model was trained on 1 to 8 September and measured on 11 and 12 September. 15 and 16 September are saved for a final test, which hasn't been run yet.
 
-Use Python 3.11. Create an environment outside the submitted files or in `.venv/` (which is ignored), then install dependencies as needed:
+## Pipeline steps
 
-```bash
-python3 -m venv .venv
-.venv/bin/python -m pip install -r requirements.txt
-.venv/bin/python -m pytest tests
-.venv/bin/python -m pip install -r dashboard/requirements.txt
-.venv/bin/python -m streamlit run dashboard/app.py
+In this diagram, "taint" is how much of an account's incoming money traces back to suspicious accounts, and a "cash-out" account is where suspicious money arrives and stays.
+
+```mermaid
+flowchart TD
+    raw[Kaggle files in S3] --> clean[jobs/clean_transactions]
+    raw --> parse[jobs/parse_patterns]
+    clean --> transactions[(sql/01: transactions table)]
+    parse --> split[sql/02 and 03: patterns, split, labels]
+    transactions --> split
+    transactions --> features[jobs/rule_features]
+    features --> taint[jobs/rule_taint]
+    features --> graph_step[steps/build_graph_features]
+    taint --> graph_step
+    taint --> train[steps/train]
+    split --> train
+    train --> evaluate[steps/evaluate]
+    graph_step --> evaluate
+    transactions --> alerts[sql/05: rule alerts]
+    alerts --> q1[sql/06: Q1 cash-out ranking]
+    alerts --> q2[sql/07: Q2 corridors]
+    evaluate --> dashboard[dashboard]
+    q2 --> dashboard
 ```
 
-The pilot has its own dependencies in `poc/requirements.txt`. Large-data scripts require the original dataset and, where indicated in their docstrings, AWS or Neo4j resources.
+| Folder | Contents |
+|---|---|
+| `infra/` | Settings, a CloudFormation template, and Bash helpers |
+| `jobs/` | Glue jobs, each with its settings (`<job>.json`) and flags (`<job>.args.json`) |
+| `sql/` | Athena queries, numbered in the order they run, and reports in `reports/` |
+| `steps/` | Python scripts that run on your computer, using files copied from S3 |
+| `dashboard/` | The Streamlit app and the HI-Medium results |
+| `pilot/` | Earlier experiments, kept for reference |
 
-## Data
+## See the results
 
-Download the HI-Medium and LI-Medium transaction, pattern, and account files from the linked Kaggle dataset for the full pipeline. The dashboard uses the prepared CSV files committed under `dashboard/data/` and does not need the full dataset or AWS access.
+**Windows users:** Open the repository root in WSL to run the Bash commands in this README and the AWS CLI guide.
 
-## Interpretation
+```bash
+uv run streamlit run dashboard/app.py
+```
 
-The dashboard shows validation-period results from the group's experiment. `q1d-eval/run_models.py` scores the fixed-rules baseline using real graph motif counts from S3. The separate `q1d-eval/model2_rules.py` is an early prototype that generates mock motif counts; do not use its predictions as evaluation results.
+## Run the pipeline
 
-## Submission evidence
+The [AWS CLI guide](docs/aws-cli-guide.md) covers setup, each step, and the flags for each job. For local testing, put the three HI-Small files directly in `data/raw/`.
 
-The source code and prepared dashboard tables are here. The presentation deck and narrated run video are stored separately from this repository. The assignment also requires a narrated *setup* video, YouTube links to both videos in the presentation appendix, and a live or recorded pipeline demo. See [`docs/submission-check.md`](docs/submission-check.md) for the remaining checks before upload.
+## Run the checks
+
+```bash
+uv run ruff check
+uv run pyrefly check
+uv run pytest
+```
+
+GitHub runs all three on every pull request.
+
+The Spark tests need Java 17. On Windows, they also need [winutils](https://github.com/cdarlint/winutils) for Hadoop 3.3, with `HADOOP_HOME` set to its folder. To skip them, add `--ignore tests/test_rule_features.py --ignore tests/test_rule_taint.py`.
+
+The SQL tests translate the files in `sql/` and run them in DuckDB on small tables. This catches logic errors, though you still need an AWS run to be sure that Athena accepts every statement.
+
+## Known limits
+
+The dataset has no country column, so we took each bank's country from names like "China Bank #561". Banks named after a city are grouped under the United States, which may be wrong for some of them.
+
+## Credits
+
+This started as a group project for the course IS459.
