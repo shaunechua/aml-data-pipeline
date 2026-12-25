@@ -1,12 +1,22 @@
-from datetime import date, datetime, timezone
+from datetime import UTC, date, datetime
 from decimal import Decimal
 
 import pytest
 
 pytest.importorskip("pyspark")
 from jobs.rule_features import (
-    Period, edges, features_abd, parse_periods, period_days, prepare, rule_a, rule_b, rule_d, stage,
-    unpriced_currencies, usd_rates,
+    Period,
+    edges,
+    features_abd,
+    parse_periods,
+    period_days,
+    prepare,
+    rule_a,
+    rule_b,
+    rule_d,
+    stage,
+    unpriced_currencies,
+    usd_rates,
 )
 
 PERIODS = [Period('train', date(2022, 9, 1), date(2022, 9, 8)),
@@ -21,7 +31,7 @@ USD = 'US Dollar'
 
 def at(stamp):
     """UTC like Glue; a naive datetime would be read in this machine's local time zone."""
-    return datetime.strptime(stamp, '%m-%d %H:%M').replace(year=2022, tzinfo=timezone.utc)
+    return datetime.strptime(stamp, '%m-%d %H:%M').replace(year=2022, tzinfo=UTC)
 
 
 def acct(name):
@@ -49,10 +59,12 @@ def test_parse_periods_reads_spec():
     assert parse_periods('train=2022-09-01:2022-09-08,val=2022-09-11:2022-09-12') == PERIODS
 
 
-@pytest.mark.parametrize('spec', ['train=2022-09-01:2022-09-08,val=2022-09-08:2022-09-12',
-                                  'train=2022-09-08:2022-09-01'])
-def test_parse_periods_rejects_overlap_and_reversed_dates(spec):
-    with pytest.raises(ValueError):
+@pytest.mark.parametrize(('spec', 'reason'), [
+    ('train=2022-09-01:2022-09-08,val=2022-09-08:2022-09-12', 'must start after'),
+    ('train=2022-09-08:2022-09-01', 'starts after it ends'),
+])
+def test_parse_periods_rejects_overlap_and_reversed_dates(spec, reason):
+    with pytest.raises(ValueError, match=reason):
         parse_periods(spec)
 
 

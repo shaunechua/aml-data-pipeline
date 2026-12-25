@@ -54,7 +54,7 @@ def test_training_output_feeds_evaluation_and_the_dashboard(monkeypatch, inputs)
 
 def test_training_stops_when_an_account_has_no_label(inputs):
     (inputs / "labels" / "20221030_val").unlink()
-    with pytest.raises(ValueError):
+    with pytest.raises(ValueError, match="have no label"):
         train.load(inputs / "features", inputs / "labels")
 
 

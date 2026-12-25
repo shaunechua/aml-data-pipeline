@@ -41,9 +41,36 @@ default = true
 testpaths = ["tests"]
 pythonpath = ["."]
 
+[tool.ruff]
+# An archived copy of a Colab notebook.
+extend-exclude = ["pilot/*.ipynb"]
+
 [tool.ruff.lint]
-# Syntax errors, undefined names and unused code. Style rules are left out for now.
-select = ["E9", "F"]
+select = ["ALL"]
+ignore = [
+    # Conflict with ruff format.
+    "COM812", "COM819", "D203", "D206", "D213", "D300", "E111", "E114", "E117", "Q", "W191",
+    # Pyrefly checks types.
+    "ANN",
+    # Docstrings are written only where they add something.
+    "D1", "D401",
+    # Too strict for scripts.
+    "E501", "EM", "FBT", "INP001", "PLR0911", "PLR0912", "PLR0913", "PLR0915", "PLR2004", "T201", "TRY003",
+    # The dataset's timestamps have no timezone.
+    "DTZ001", "DTZ007",
+    # PySpark's usual alias is "functions as F".
+    "N812",
+    # Loops such as "line = line.strip()" are clear enough.
+    "PLW2901",
+    # Opinionated rules that became stable in ruff 0.12 and 0.16.
+    "CPY001", "PLC0415", "PLR0917",
+]
+# Used in the dashboard text.
+allowed-confusables = ["×", "–"]
+
+[tool.ruff.lint.per-file-ignores]
+"**/{test_*,conftest}.py" = ["PT018", "S101", "S608", "SLF001"]
+"pilot/**" = ["S101", "S608"]
 
 [tool.pyrefly]
 project-includes = ["jobs", "steps", "tests"]

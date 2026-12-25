@@ -3,13 +3,13 @@
 Usage: python pilot/q2_pilot.py [db_path]   (run build_db.py first)
 All rates exclude the Sep 17-28 tail, which is ~58% laundering.
 """
-import os
 import sys
+from pathlib import Path
 
 import duckdb
 from scipy.stats import spearmanr
 
-DB = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), 'aml.duckdb')
+DB = sys.argv[1] if len(sys.argv) > 1 else str(Path(__file__).parent / 'aml.duckdb')
 con = duckdb.connect(DB)
 con.execute("SET threads=8")
 

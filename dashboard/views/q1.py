@@ -2,8 +2,16 @@ import pandas as pd
 import plotly.express as px
 import plotly.graph_objects as go
 import streamlit as st
-
-from common import MODEL_COLORS, RED, TEAL, eval_deciles, eval_summary, footer, shapes, top_accounts
+from common import (
+    MODEL_COLORS,
+    RED,
+    TEAL,
+    eval_deciles,
+    eval_summary,
+    footer,
+    shapes,
+    top_accounts,
+)
 
 st.title("Q1 · Can we spot laundering accounts?")
 st.caption(
@@ -114,7 +122,7 @@ with tab3:
         hovertext=strip["acct"], hovertemplate="Rank %{x}<br>Score %{y:.3f}<br>%{hovertext}<extra></extra>",
     ))
     fig.update_layout(height=300, xaxis_title="Rank (1 = most suspicious)", yaxis_title="LightGBM score",
-                      bargap=0.05, margin=dict(t=10))
+                      bargap=0.05, margin={"t": 10})
     c2.plotly_chart(fig, use_container_width=True)
     c2.caption("Red = really illicit in the validation period.")
     st.dataframe(

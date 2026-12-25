@@ -1,4 +1,5 @@
-"""
+"""Spreads a taint score from the accounts that look most suspicious.
+
 Reads job 1's features_abd/ and edges/. An account is a seed in a period when any of
 its Rule A, B or D scores beats the cutoff learned from the train period. Seeds start
 at taint 1.0. Each round, every account's taint becomes the USD-weighted share of its

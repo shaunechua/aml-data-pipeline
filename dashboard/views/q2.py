@@ -2,7 +2,6 @@ import numpy as np
 import pandas as pd
 import plotly.express as px
 import streamlit as st
-
 from common import BLUE, RED, TEAL, corridors, footer, rate_table
 
 BAND_CUTS = (4.0, 5.0)  # Basel score: < 4 low, 4-5 medium, >= 5 high

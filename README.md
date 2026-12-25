@@ -66,7 +66,7 @@ uv run pytest
 
 GitHub runs all three on every pull request.
 
-The Spark tests need Java 17. On Windows, they also need [winutils](https://github.com/cdarlint/winutils) for Hadoop 3.3, with `HADOOP_HOME` set to its folder. To skip them, add `--ignore tests/test_rule_features.py --ignore tests/test_rule_taint.py`.
+The Spark tests need Java 17. To skip them, add `--ignore tests/test_rule_features.py --ignore tests/test_rule_taint.py`.
 
 The SQL tests translate the files in `sql/` and run them in DuckDB on small tables. This catches logic errors, though you still need an AWS run to be sure that Athena accepts every statement.
 

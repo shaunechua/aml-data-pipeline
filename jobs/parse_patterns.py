@@ -1,4 +1,9 @@
-import sys, csv, io, re, collections
+import collections
+import csv
+import io
+import re
+import sys
+
 import boto3
 from awsglue.utils import getResolvedOptions
 
@@ -28,7 +33,7 @@ for line in text.splitlines():
     if ptype is None or len(fields) != 11:
         lines_bad += 1
         continue
-    w.writerow([attempt, ptype, detail] + fields)
+    w.writerow([attempt, ptype, detail, *fields])
     lines_ok += 1
 
 s3.put_object(Bucket=args["BUCKET"], Key=args["OUTPUT_KEY"], Body=out.getvalue().encode("utf-8"))

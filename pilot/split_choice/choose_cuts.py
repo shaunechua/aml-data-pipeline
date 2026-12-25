@@ -1,11 +1,14 @@
-"""Pick train/val/test day cuts the Multi-GNN way, plus two additions:
-positives count toward the score, and G gap days sit between the parts.
+"""Pick train/val/test day cuts the Multi-GNN way, plus two additions.
+
+Positives count toward the score, and G gap days sit between the parts.
 
 Input: daily_counts.csv from step 1 of split_queries.sql
         (columns: day, n_rows, n_pos), one row per calendar day.
 Usage:  python choose_cuts.py daily_counts.csv --gap 2 --alpha 0.5 --last-day 2022-09-16
 """
-import argparse, itertools
+import argparse
+import itertools
+
 import pandas as pd
 
 TARGET = (0.6, 0.2, 0.2)
@@ -15,7 +18,7 @@ def score(rows, pos, alpha):
     # Here it is a blend of the row-share error and the positive-share error.
     def worst(xs):
         tot = sum(xs)
-        return max(abs(x / tot - t) / t for x, t in zip(xs, TARGET))
+        return max(abs(x / tot - t) / t for x, t in zip(xs, TARGET, strict=True))
     return (1 - alpha) * worst(rows) + alpha * worst(pos)
 
 def search(df, gap, alpha, min_pos):
@@ -51,11 +54,11 @@ if __name__ == "__main__":
         raise SystemExit("no cut meets --min-pos; lower it or the gap")
     s, parts, rows, pos = best
     print(f"score={s:.3f}  gap={a.gap}  alpha={a.alpha}")
-    for name, (lo, hi), nr, npos in zip(["train", "val", "test"], parts, rows, pos):
+    for name, (lo, hi), nr, npos in zip(["train", "val", "test"], parts, rows, pos, strict=True):
         print(f"{name:5s} {df.day[lo].date()} .. {df.day[hi-1].date()}  "
               f"rows={nr:>10,} ({nr/sum(rows):.1%})  pos={npos:>7,} ({npos/sum(pos):.1%})  "
               f"prev={npos/nr:.3%}")
-    for k, (lo, hi) in enumerate(parts[:2]):
+    for k, (_, hi) in enumerate(parts[:2]):
         nxt = parts[k + 1][0]
         if nxt > hi:
             print(f"gap   {df.day[hi].date()} .. {df.day[nxt-1].date()}  (context only, not trained or scored)")

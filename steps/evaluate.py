@@ -119,14 +119,14 @@ def main() -> None:
 
     scores = pd.read_csv(args.scores, dtype={"acct": str})
     scores = scores[scores.period == "val"]
-    wide = scores.pivot(index="acct", columns="model", values="score")
+    lightgbm = {name: rows.set_index("acct").score for name, rows in scores.groupby("model")}
     accounts = scores.loc[scores.model == "no_taint", ["acct", "label"]].reset_index(drop=True)
     motifs = pd.read_parquet(args.motifs / "period=val")
     accounts = accounts.merge(motifs, on="acct", how="left", validate="one_to_one").fillna(0)
 
     models = {
-        "m1_lgbm_no_taint": wide["no_taint"].reindex(accounts.acct).to_numpy(),
-        "m1_lgbm_with_taint": wide["with_taint"].reindex(accounts.acct).to_numpy(),
+        "m1_lgbm_no_taint": lightgbm["no_taint"].reindex(accounts.acct).to_numpy(),
+        "m1_lgbm_with_taint": lightgbm["with_taint"].reindex(accounts.acct).to_numpy(),
         "m2_rules": rule_score(accounts),
         "m3_random": np.random.default_rng(SEED).random(len(accounts)),
     }

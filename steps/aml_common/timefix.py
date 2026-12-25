@@ -34,10 +34,7 @@ def fix_attempt(rows):
     inflow = collections.defaultdict(list)  # account -> fixed ts of earlier-listed arrivals
     for ts, src, dst in rows:
         feeders = inflow.get(src)
-        if feeders and min(feeders) > ts:
-            new_ts = min(feeders)
-        else:
-            new_ts = ts
+        new_ts = min(feeders) if feeders and min(feeders) > ts else ts
         fixed.append(new_ts)
         if src != dst:
             inflow[dst].append(new_ts)
@@ -59,7 +56,7 @@ def fix_patterns(pattern_rows):
         parsed = [(datetime.strptime(r[3], TS_FORMAT), r[4] + '|' + r[5], r[6] + '|' + r[7])
                   for r in rows]
         fixed = fix_attempt(parsed)
-        for r, (ts, _, _), fts in zip(rows, parsed, fixed):
+        for r, (ts, _, _), fts in zip(rows, parsed, fixed, strict=True):
             out.append({
                 'attempt_id': attempt_id, 'typology': r[1], 'ts_raw': r[3], 'ts': ts,
                 'from_bank': r[4], 'from_account': r[5], 'to_bank': r[6], 'to_account': r[7],

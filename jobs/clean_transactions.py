@@ -1,12 +1,12 @@
-import sys
 import json
+import sys
 
-from awsglue.utils import getResolvedOptions
 from awsglue.context import GlueContext
 from awsglue.job import Job
+from awsglue.utils import getResolvedOptions
 from pyspark.context import SparkContext
 from pyspark.sql import functions as F
-from pyspark.sql.types import StructType, StructField, StringType
+from pyspark.sql.types import StringType, StructField, StructType
 
 # ------------------------------------------------------------
 # 0. Setup: paths come in as job parameters, so the same script
@@ -152,18 +152,15 @@ vs = v.agg(F.count("*").alias("rows"),
            F.min("txn_ts").alias("first_ts"),
            F.max("txn_ts").alias("last_ts")).first()
 
-try:
-    r = spark.read.parquet(REJECTED_PATH)
-    rej_rows = r.count()
-    rej_min = r.agg(F.min("row_num")).first()[0]
-    rej_max = r.agg(F.max("row_num")).first()[0]
-    reasons = [row.asDict() for row in
-               r.groupBy("reject_reason")
-                .agg(F.count("*").alias("rows"),
-                     F.sum(F.when(F.col("is_laundering_raw") == "1", 1).otherwise(0)).alias("laundering_rows"))
-                .collect()]
-except Exception:
-    rej_rows, rej_min, rej_max, reasons = 0, None, None, []
+# Spark cannot work out the columns of an empty folder, which is what a clean input leaves here.
+r = spark.read.schema(rejected.schema).parquet(REJECTED_PATH)
+rej_rows = r.count()
+rej_min, rej_max = r.agg(F.min("row_num"), F.max("row_num")).first()
+reasons = [row.asDict() for row in
+           r.groupBy("reject_reason")
+            .agg(F.count("*").alias("rows"),
+                 F.sum(F.when(F.col("is_laundering_raw") == "1", 1).otherwise(0)).alias("laundering_rows"))
+            .collect()]
 
 overall_min = min(x for x in [vs["min_row"], rej_min] if x is not None)
 overall_max = max(x for x in [vs["max_row"], rej_max] if x is not None)
@@ -173,7 +170,7 @@ report = {
     "raw_rows": RAW_ROWS,
     "valid_rows": vs["rows"],
     "rejected_rows": rej_rows,
-    "rows_reconciled": RAW_ROWS == vs["rows"] + rej_rows,
+    "rows_reconciled": vs["rows"] + rej_rows == RAW_ROWS,
     "valid_unique_ids": vs["unique_ids"],
     "ids_unique": vs["unique_ids"] == vs["rows"],
     "row_num_range_ok": overall_min == 1 and overall_max == RAW_ROWS,

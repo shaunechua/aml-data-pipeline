@@ -6,7 +6,6 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
-
 from validate import COLS, DTYPES, pattern_analysis, patterns
 
 
@@ -59,7 +58,7 @@ def main():
     expected = Counter(canonical(e) for g in groups for e in g['edges'])
     present = sum((actual & expected).values())
     visibility = []
-    for i, (group, m) in enumerate(zip(groups, metrics)):
+    for i, (group, m) in enumerate(zip(groups, metrics, strict=True)):
         banks = {e[1] for e in group['edges']} | {e[3] for e in group['edges']}
         local_max = 0
         any_bank_complete = False

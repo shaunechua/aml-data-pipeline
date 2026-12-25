@@ -68,7 +68,7 @@ def pattern(attempt, row, pattern_type="STACK"):
 def test_split_follows_the_published_dates_and_flags_attempts_that_began_earlier():
     days = ["01", "08", "09", "10", "11", "12", "13", "14", "15", "16", "17"]
     rows = [transaction(int(d), f"2022-09-{d} 10:00", acct("A"), acct("B"), laundering=1) for d in days]
-    by_day = {d: row for d, row in zip(days, rows)}
+    by_day = dict(zip(days, rows, strict=True))
     con = database(rows)
     con.register("p", pd.DataFrame([pattern(1, by_day["08"]), pattern(1, by_day["11"]), pattern(2, by_day["12"])]))
     con.execute("CREATE TABLE patterns_raw AS SELECT * FROM p")

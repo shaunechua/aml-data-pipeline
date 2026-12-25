@@ -3,16 +3,17 @@
 Usage: python pilot/q1_pilot.py [db_path]   (run build_db.py first)
 """
 import collections
-import os
+import math
 import statistics as st
 import sys
+from pathlib import Path
 
 import duckdb
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'steps'))
-from aml_common.tracer import cash_out_ranking, trace  # noqa: E402
+sys.path.insert(0, str(Path(__file__).parent.parent / 'steps'))
+from aml_common.tracer import cash_out_ranking, trace
 
-DB = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(__file__), 'aml.duckdb')
+DB = sys.argv[1] if len(sys.argv) > 1 else str(Path(__file__).parent / 'aml.duckdb')
 con = duckdb.connect(DB, read_only=True)
 
 
@@ -29,7 +30,7 @@ def longest_path_hops(es):
 
 def attempt_id(e):
     a = e['attempt_id']
-    return int(a) if a is not None and a == a else None
+    return None if a is None or math.isnan(a) else int(a)
 
 
 for ds in ['HI', 'LI']:
@@ -46,7 +47,7 @@ for ds in ['HI', 'LI']:
     # Ground truth per attempt: sinks = receivers that never send inside the attempt;
     # true hops = longest time-ordered path inside the attempt.
     true_sinks, rows = set(), []
-    for a, es in attempts.items():
+    for es in attempts.values():
         sinks = {e['v'] for e in es} - {e['u'] for e in es if e['u'] != e['v']}
         true_sinks |= sinks
         true_h = longest_path_hops(es)
@@ -60,7 +61,7 @@ for ds in ['HI', 'LI']:
     by = collections.defaultdict(list)
     for r in rows:
         by[r['typ']].append(r)
-    for t, rs in sorted(by.items()) + [('ALL', rows)]:
+    for t, rs in [*sorted(by.items()), ('ALL', rows)]:
         rec = [r['recall'] for r in rs if r['recall'] is not None]
         print(f"{t:16}{len(rs):9}{(st.mean(rec) if rec else float('nan')):11.3f}"
               f"{st.mean(r['true_h'] == r['our_h'] for r in rs):9.3f}"
@@ -77,8 +78,8 @@ for ds in ['HI', 'LI']:
     print(f"true sink accounts={len(true_sinks)}, cash-out accounts={len(chains)}, "
           f"pooled sink recall={len(true_sinks & set(chains)) / len(true_sinks):.3f}")
     for k in (25, 100, 500):
-        p = lambda rk: sum(a in true_sinks for a in rk[:k]) / k  # noqa: E731
-        print(f"precision@{k}: tracer={p(ranked):.2f} top_usd={p(by_usd):.2f} top_in_degree={p(by_deg):.2f}")
+        tracer, usd, degree = (sum(a in true_sinks for a in rk[:k]) / k for rk in (ranked, by_usd, by_deg))
+        print(f"precision@{k}: tracer={tracer:.2f} top_usd={usd:.2f} top_in_degree={degree:.2f}")
 
     hops = collections.Counter(x['hops'] for x in traced.values() if x['terminal'])
     n = sum(hops.values())
@@ -86,7 +87,7 @@ for ds in ['HI', 'LI']:
           f"5+ hops={sum(v for h, v in hops.items() if h >= 5) / n:.3f}, max={max(hops)}")
 
     accts = collections.Counter()
-    for a, es in attempts.items():
+    for es in attempts.values():
         for node in {e['u'] for e in es} | {e['v'] for e in es}:
             accts[node] += 1
     print(f"scheme accounts={len(accts)}, shared by 2+ schemes={sum(c > 1 for c in accts.values())}")

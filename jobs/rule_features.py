@@ -1,6 +1,6 @@
-"""
-Reads the processed transactions and keeps only
-the days inside the train / val / test periods. Every rule sees only its own period.
+"""Scores each account with rules A, B and D, separately for train, val and test.
+
+Reads only the days inside those periods. Every rule sees only its own period.
 Time order between hops is not enforced, so windows look both ways.
 
 Writes two Parquet tables, partitioned by period:

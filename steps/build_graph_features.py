@@ -41,11 +41,11 @@ def index_accounts(edges: pd.DataFrame) -> tuple[np.ndarray, np.ndarray, pd.Inde
 
 def count_three_loops(src: np.ndarray, dst: np.ndarray, n: int) -> np.ndarray:
     sends_to, receives_from = defaultdict(set), defaultdict(set)
-    for u, v in zip(src.tolist(), dst.tolist()):
+    for u, v in zip(src.tolist(), dst.tolist(), strict=True):
         sends_to[u].add(v)
         receives_from[v].add(u)
     loops = np.zeros(n, dtype=np.int64)
-    for u, v in zip(src.tolist(), dst.tolist()):
+    for u, v in zip(src.tolist(), dst.tolist(), strict=True):
         closing = sends_to.get(v, set()) & receives_from.get(u, set())
         loops[u] += len(closing)
         loops[v] += len(closing)

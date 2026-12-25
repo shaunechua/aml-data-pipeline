@@ -1,5 +1,6 @@
 """Parser for IBM AML *_Patterns.txt (ground-truth laundering attempts)."""
 import re
+from pathlib import Path
 
 HEADER = re.compile(r'BEGIN LAUNDERING ATTEMPT - ([A-Z-]+)(?::\s*Max (\d+)[- ](degree|hops))?')
 COLUMNS = ['attempt_id', 'typology', 'max_param', 'ts', 'from_bank', 'from_acct', 'to_bank',
@@ -27,5 +28,4 @@ def parse_lines(lines):
 
 
 def parse_file(path):
-    with open(path) as fh:
-        return list(parse_lines(fh))
+    return list(parse_lines(Path(path).read_text(encoding="utf-8").splitlines()))

@@ -1,7 +1,15 @@
 """Local (DuckDB) version of split_queries.sql queries 1-3. No AWS needed.
+
 Run: python run_local.py <HI-Medium_Trans.csv> <HI-Medium_Patterns.txt> <outdir>
-Patterns.txt rows are the transactions themselves, so queries 2-3 need no join."""
-import sys, re, duckdb, pandas as pd
+Patterns.txt rows are the transactions themselves, so queries 2-3 need no join.
+"""
+import re
+import sys
+from pathlib import Path
+
+import duckdb
+import pandas as pd
+
 trans, pats, out = sys.argv[1:4]
 con = duckdb.connect()
 
@@ -16,11 +24,15 @@ con.execute(f"""COPY (
 
 # Parse patterns into one row per txn
 rows, aid, atype = [], 0, None
-for line in open(pats):
-    line = line.strip()
+for raw_line in Path(pats).read_text(encoding="utf-8").splitlines():
+    line = raw_line.strip()
     m = re.match(r"BEGIN LAUNDERING ATTEMPT - ([A-Z\-_]+)", line)
-    if m: aid += 1; atype = m.group(1); continue
-    if not line or line.startswith("END"): continue
+    if m:
+        aid += 1
+        atype = m.group(1)
+        continue
+    if not line or line.startswith("END"):
+        continue
     f = line.split(",")
     rows.append((aid, atype, len(rows), f[0], f[1]+"|"+f[2], f[3]+"|"+f[4]))
 p = pd.DataFrame(rows, columns=["attempt_id","attempt_type","tid","ts","src","dst"])

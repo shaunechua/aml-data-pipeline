@@ -4,18 +4,18 @@ Usage: python pilot/build_db.py <data_dir> [db_path]
 <data_dir> must contain {HI,LI}-Medium_Trans.csv, {HI,LI}-Medium_accounts.csv and
 {HI,LI}-Medium_Patterns.txt. Takes ~4 minutes and ~14 GB RAM on a laptop.
 """
-import os
 import sys
+from pathlib import Path
 
 import duckdb
 import pandas as pd
 
-sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..', 'steps'))
-from aml_common.patterns import COLUMNS, parse_file  # noqa: E402
+sys.path.insert(0, str(Path(__file__).parent.parent / 'steps'))
+from aml_common.patterns import COLUMNS, parse_file
 
 DATA = sys.argv[1]
-DB = sys.argv[2] if len(sys.argv) > 2 else os.path.join(os.path.dirname(__file__), 'aml.duckdb')
-HERE = os.path.dirname(os.path.abspath(__file__))
+DB = sys.argv[2] if len(sys.argv) > 2 else str(Path(__file__).parent / 'aml.duckdb')
+HERE = Path(__file__).resolve().parent
 DATASETS = ['HI', 'LI']
 
 con = duckdb.connect(DB)
@@ -44,7 +44,7 @@ con.execute("CREATE OR REPLACE TABLE accts AS " + " UNION ALL ".join(
         from read_csv('{DATA}/{ds}-Medium_accounts.csv', all_varchar=true)"""
     for ds in DATASETS))
 
-con.execute(f"CREATE OR REPLACE TABLE basel AS select * from read_csv('{HERE}/basel_2025.csv')")
+con.execute(f"CREATE OR REPLACE TABLE basel AS select * from read_csv('{HERE.as_posix()}/basel_2025.csv')")
 
 # Bank IDs are zero-padded in Trans but not in accounts, so join on the integer form.
 con.execute("""CREATE OR REPLACE TABLE enr AS

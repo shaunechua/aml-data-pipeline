@@ -2,9 +2,9 @@
 import argparse
 import csv
 import json
+import zipfile
 from collections import Counter, defaultdict
 from pathlib import Path
-import zipfile
 
 import numpy as np
 import pandas as pd
@@ -12,7 +12,7 @@ from scipy.stats import fisher_exact
 
 COLS = ['timestamp', 'from_bank', 'from_account', 'to_bank', 'to_account',
         'received', 'receiving_currency', 'paid', 'payment_currency', 'format', 'label']
-DTYPES = {c: 'str' for c in COLS}
+DTYPES = dict.fromkeys(COLS, 'str')
 DTYPES.update(received='float64', paid='float64', label='int8')
 
 
@@ -47,7 +47,7 @@ def pattern_analysis(groups):
         for e in edges:
             grouped[e[0]].append(e)
         max_hops = 0
-        for ts, batch in sorted(grouped.items()):
+        for _ts, batch in sorted(grouped.items()):
             updates = []
             for e in batch:
                 src, dst = (e[1], e[2]), (e[3], e[4])
@@ -111,7 +111,7 @@ def scan(path, output, groups, chunk_size):
         if n % 5 == 0:
             print(f'{name}: {totals["rows"]:,} rows scanned', flush=True)
     pairs = pd.concat(agg).groupby(['payment_currency', 'receiving_currency', 'format'])[['count', 'sum']].sum().reset_index()
-    pairs.rename(columns={'count': 'transactions', 'sum': 'laundering'}, inplace=True)
+    pairs = pairs.rename(columns={'count': 'transactions', 'sum': 'laundering'})
     pairs['laundering_rate'] = pairs.laundering / pairs.transactions
     pairs.to_csv(output / f'{name}_pairs.csv', index=False)
     pos = pd.concat(positive, ignore_index=True)
