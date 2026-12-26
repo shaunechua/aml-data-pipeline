@@ -1,5 +1,3 @@
-# Runs the Spark jobs on HI-Small. docker-compose.yml starts this inside AWS's Glue image.
-
 set -eo pipefail
 source infra/settings.example.sh
 source infra/helpers.sh

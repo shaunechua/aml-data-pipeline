@@ -1,36 +1,32 @@
-# Runs the whole pipeline on the HI-Small files in data/raw, without an AWS account:
-#     docker compose up
-# The output goes to data/local.
-
 services:
   jobs:
-    image: public.ecr.aws/glue/aws-glue-libs:5
-    # The path that AWS's guide for this image uses.
+    build: ./local
     working_dir: /home/hadoop/workspace
-    # The image starts with "bash -l", so it only needs the name of a script.
-    command: local/run_jobs.sh
     environment:
       AWS_REGION: us-east-1
+    tmpfs:
+      - /home/hadoop/workspace/infra/rendered:mode=1777
     volumes:
-      - .:/home/hadoop/workspace
-      # /bucket stands in for the S3 bucket, so each job gets the same flags as on AWS.
-      - ./data/local:/bucket
+      - .:/home/hadoop/workspace:ro
+      # Hadoop calls chmod when writing Parquet, which can fail on Windows bind mounts.
+      - spark-data:/bucket
       - ./data/raw:/bucket/raw/HI-Small:ro
 
   steps:
     image: ghcr.io/astral-sh/uv:python3.11-bookworm
-    depends_on:
-      jobs:
-        condition: service_completed_successfully
+    profiles: [local]
     working_dir: /repo
-    command: uv run --locked --no-default-groups --group local python local/run_steps.py
     environment:
+      SPARK_OUTPUT: /bucket
       # Outside the repo, so that it does not replace your own .venv.
       UV_PROJECT_ENVIRONMENT: /uv/venv
       UV_CACHE_DIR: /uv/cache
     volumes:
-      - .:/repo
+      - .:/repo:ro
+      - ./data/local:/repo/data/local
+      - spark-data:/bucket:ro
       - uv:/uv
 
 volumes:
+  spark-data:
   uv:

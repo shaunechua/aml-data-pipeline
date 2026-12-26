@@ -20,7 +20,6 @@ __pycache__/
 *.duckdb.wal
 /data/
 /infra/settings.sh
-/infra/rendered/
 /pilot/results/
 
 # Small, intentional data files

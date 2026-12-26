@@ -1,0 +1,3 @@
+# Keep the mount point in fresh checkouts of the read-only workspace.
+*
+!.gitignore

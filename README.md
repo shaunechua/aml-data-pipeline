@@ -41,7 +41,7 @@ flowchart TD
 | `jobs/` | Glue jobs, each with its settings (`<job>.json`) and flags (`<job>.args.json`) |
 | `sql/` | Athena queries, numbered in the order they run, and reports in `reports/` |
 | `steps/` | Python scripts that run on your computer, using files copied from S3 |
-| `local/` | The scripts that `docker-compose.yml` runs to test the pipeline on your computer |
+| `local/` | DuckDB queries and Python steps for the HI-Small demo |
 | `dashboard/` | The Streamlit app and the HI-Medium results |
 | `pilot/` | Earlier experiments, kept for reference |
 
@@ -59,15 +59,70 @@ The [AWS CLI guide](docs/aws-cli-guide.md) covers setup, each step, and the flag
 
 ## Test it on your computer
 
-Use HI-Small for local development and demos. Docker Compose runs the Spark jobs in [AWS's Glue image](https://docs.aws.amazon.com/glue/latest/dg/develop-local-docker-image.html). You'll need Docker with Linux containers. The local run needs no AWS account.
-
-Put `HI-Small_Trans.csv`, `HI-Small_Patterns.txt`, and `HI-Small_accounts.csv` in `data/raw/`. Then run:
+Use Docker Compose with Linux containers. From the repository root, build the `jobs` image once:
 
 ```bash
-docker compose up
+docker compose build jobs
 ```
 
-The first run downloads about 5 GB of images. The Glue jobs go first. A second container then does the rest, using DuckDB for the Athena queries. All the output goes to `data/local/`.
+[AWS's Glue 5.0 image](https://docs.aws.amazon.com/glue/latest/dg/develop-local-docker-image.html) includes Java and Spark. The [Dockerfile](local/Dockerfile) gives `hadoop` ownership of `/bucket` for new volumes. Rebuilding the image leaves existing volumes unchanged.
+
+To explore the code, choose a shell:
+
+```bash
+docker compose run --rm jobs pyspark
+docker compose run --rm --entrypoint bash jobs -l
+```
+
+### Run the HI-Small demo
+
+Put `HI-Small_Trans.csv`, `HI-Small_Patterns.txt`, and `HI-Small_accounts.csv` directly in `data/raw/`. Compose mounts that folder at `/bucket/raw/HI-Small/` in the Glue container. No AWS credentials are required.
+
+Run all three Spark jobs in order with their settings from `jobs/*.args.json`:
+
+```bash
+docker compose run --rm jobs local/run_jobs.sh
+```
+
+The script runs only when you call it. Docker keeps the Parquet files in the `spark-data` volume between runs.
+
+<details>
+<summary>Run individual jobs with spark-submit</summary>
+
+For a fresh dataset, run these in order. Wait for each job to finish before starting the next.
+
+```bash
+docker compose run --rm jobs spark-submit --driver-memory 3g jobs/clean_transactions.py \
+  --JOB_NAME clean_transactions \
+  --input_path file:///bucket/raw/HI-Small/HI-Small_Trans.csv \
+  --output_path file:///bucket/processed/ \
+  --id_prefix HI-SML-
+```
+
+```bash
+docker compose run --rm jobs spark-submit --driver-memory 3g jobs/rule_features.py \
+  --JOB_NAME rule_features \
+  --transactions_path file:///bucket/processed/transactions/ \
+  --periods 'train=2022-09-01:2022-09-05,val=2022-09-07:2022-09-08,test=2022-09-10:2022-09-10' \
+  --output_path file:///bucket/results/rule-features/q1/
+```
+
+```bash
+docker compose run --rm jobs spark-submit --driver-memory 3g jobs/rule_taint.py \
+  --JOB_NAME rule_taint \
+  --input_path file:///bucket/results/rule-features/q1/ \
+  --hit_quantile 0.99 --rounds 3
+```
+
+</details>
+
+To run the SQL, build graph features and train the models, start the optional `steps` container:
+
+```bash
+docker compose run --rm steps uv run --locked --no-default-groups --group local python local/run_steps.py
+```
+
+Find the dashboard CSVs in `data/local/dashboard/` and the reports in `data/local/reports/`.
 
 ## Run the checks
 
@@ -76,8 +131,6 @@ uv run ruff check
 uv run pyrefly check
 uv run pytest
 ```
-
-GitHub runs all three on every pull request.
 
 The Spark tests need Java 17. To skip them, add `--ignore tests/test_rule_features.py --ignore tests/test_rule_taint.py`.
 

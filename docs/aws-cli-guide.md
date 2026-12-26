@@ -2,7 +2,7 @@
 
 This guide goes from the raw [Kaggle files](https://www.kaggle.com/datasets/ealtman2019/ibm-transactions-for-anti-money-laundering-aml) to a finished dashboard.
 
-Try it on HI-Small first. It has 5 million transactions, so setup mistakes are cheap to find. HI-Medium has 32 million, and it is the dataset behind the results in this repo. Based on AWS list prices in `us-east-1`, a full run should cost about $0.20 on HI-Small and $1 to $2 on HI-Medium.
+Try on HI-Small first. It has 5 million transactions, so setup mistakes are cheap to find. HI-Medium has 32 million, and it is the dataset behind the results in this repo. Based on AWS list prices in `us-east-1`, a full run should cost about $0.20 on HI-Small and $1 to $2 on HI-Medium.
 
 ## Before you start
 

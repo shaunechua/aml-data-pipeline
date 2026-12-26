@@ -1,8 +1,8 @@
-"""Runs the rest of the pipeline on the output of local/run_jobs.sh.
+"""Run the local SQL, graph and model steps after the three Spark jobs.
 
-docker-compose.yml starts this after the jobs. DuckDB stands in for Athena, and data/local for the S3 bucket. The dashboard files go to
-data/local/dashboard, so the HI-Medium results in dashboard/data stay as they are.
+Keep demo results in data/local so the dashboard's HI-Medium files stay intact.
 """
+import os
 import subprocess
 import sys
 from pathlib import Path
@@ -18,7 +18,8 @@ from local.athena import run_sql, settings  # noqa: E402
 DATASET = "HI-Small"
 RAW = ROOT / "data" / "raw"
 BUCKET = ROOT / "data" / "local"
-RULE_FEATURES = BUCKET / "results" / "rule-features" / "q1"
+SPARK_OUTPUT = Path(os.environ.get("SPARK_OUTPUT", BUCKET))
+RULE_FEATURES = SPARK_OUTPUT / "results" / "rule-features" / "q1"
 REPORTS = ("q1_top100", "q1_hops", "q1_precision", "q2_summary")
 
 
@@ -27,7 +28,7 @@ def load_external_tables(con: duckdb.DuckDBPyConnection, patterns: Path) -> None
     con.execute(
         "CREATE TABLE transactions AS SELECT * FROM "
         "read_parquet($path, hive_partitioning = true, hive_types_autocast = false)",
-        {"path": str(BUCKET / "processed" / "transactions" / "*" / "*.parquet")},
+        {"path": str(SPARK_OUTPUT / "processed" / "transactions" / "*" / "*.parquet")},
     )
     con.execute(
         """CREATE TABLE patterns_raw AS SELECT * FROM read_csv($path, header = false, columns = {
@@ -58,8 +59,13 @@ def run_step(script: str, **options: Path) -> None:
 
 
 def main() -> None:
-    if not (RULE_FEATURES / "features").exists():
-        sys.exit("There is no output from the Spark jobs in data/local. Run: docker compose up")
+    for job, path in (
+        ("clean_transactions", SPARK_OUTPUT / "processed" / "transactions"),
+        ("rule_features", RULE_FEATURES / "edges"),
+        ("rule_taint", RULE_FEATURES / "features"),
+    ):
+        if not any(path.glob("*/*.parquet")):
+            sys.exit(f"No Parquet files under {path}. Run {job} first (see README.md).")
 
     rows, counts = parse((RAW / f"{DATASET}_Patterns.txt").read_text(encoding="utf-8"))
     print(f"=== parse_patterns\n{counts}")
