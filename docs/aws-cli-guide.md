@@ -2,7 +2,7 @@
 
 This guide goes from the raw [Kaggle files](https://www.kaggle.com/datasets/ealtman2019/ibm-transactions-for-anti-money-laundering-aml) to a finished dashboard.
 
-Try on HI-Small first. It has 5 million transactions, so setup mistakes are cheap to find. HI-Medium has 32 million, and it is the dataset behind the results in this repo. Based on AWS list prices in `us-east-1`, a full run should cost about $0.20 on HI-Small and $1 to $2 on HI-Medium.
+It uses HI-Medium, which has 32 million transactions. Based on AWS list prices in `us-east-1`, a full run should cost about $1 to $2. To try the pipeline on your computer first, use HI-Small and follow [Test it on your computer](../README.md#test-it-on-your-computer).
 
 ## Before you start
 
@@ -23,7 +23,7 @@ The bucket name, table names, and dates all come from one settings file. Make yo
 cp infra/settings.example.sh infra/settings.sh
 ```
 
-Open `infra/settings.sh` and change `AML_BUCKET` to a name that nobody else uses. `AML_DATASET` is already set to `HI-Small`, and the dates are set to match.
+Open `infra/settings.sh` and change `AML_BUCKET` to a name that nobody else uses. `AML_DATASET` is already set to `HI-Medium`, and the dates are set to match.
 
 Then load the settings and the helper commands. Do this again whenever you open a new terminal:
 
@@ -64,11 +64,11 @@ In the AWS console, open your bucket in S3 and upload the raw files. Keep the fi
 
 | File | Folder in the bucket |
 |---|---|
-| `HI-Small_Trans.csv` | `raw/HI-Small/` |
-| `HI-Small_Patterns.txt` | `raw/HI-Small/` |
-| `HI-Small_accounts.csv` | `raw/HI-Small/accounts/` |
+| `HI-Medium_Trans.csv` | `raw/HI-Medium/` |
+| `HI-Medium_Patterns.txt` | `raw/HI-Medium/` |
+| `HI-Medium_accounts.csv` | `raw/HI-Medium/accounts/` |
 
-For HI-Medium, replace `HI-Small` with `HI-Medium` in both the file and folder names. The accounts file needs a folder of its own because Athena reads every file it finds in a table's folder.
+For HI-Small, replace `HI-Medium` with `HI-Small` in both the file and folder names. The accounts file needs a folder of its own because Athena reads every file it finds in a table's folder.
 
 The pipeline also needs the Basel AML Index scores, which rate each country's money laundering risk. They are already in this repo:
 
@@ -115,19 +115,14 @@ run_sql sql/03_split_and_labels.sql
 
 `rule_features` gives each account a score for how much it looks like a pass-through for money. `rule_taint` adds a taint score: how much of an account's incoming money traces back to accounts that already look suspicious.
 
-Two workers are enough for HI-Small:
-
-```bash
-start_job rule_features --worker-type G.1X --number-of-workers 2
-start_job rule_taint --worker-type G.1X --number-of-workers 2
-```
-
-For HI-Medium, leave out the extra options. The jobs then use 10 workers each:
+Each job uses 10 workers:
 
 ```bash
 start_job rule_features
 start_job rule_taint
 ```
+
+If you switched to HI-Small, 2 workers are enough. Add `--worker-type G.1X --number-of-workers 2` to each command.
 
 ## 8. Count the graph shapes
 
@@ -185,7 +180,7 @@ run_sql sql/reports/q1_top100.sql data/q1_top100.csv
 uv run streamlit run dashboard/app.py
 ```
 
-The dashboard reads its charts and tables from `dashboard/data`. The dates and totals in the page descriptions refer to HI-Medium.
+The dashboard reads its charts and tables from `dashboard/data`. The dates and totals in the page descriptions refer to HI-Medium, so it will be different from the results using HI-Small during local testing.
 
 ## Job flags
 

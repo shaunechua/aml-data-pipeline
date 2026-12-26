@@ -16,6 +16,7 @@ services:
     image: ghcr.io/astral-sh/uv:python3.11-bookworm
     profiles: [local]
     working_dir: /repo
+    command: uv run --locked --no-default-groups --group local python local/run_steps.py
     environment:
       SPARK_OUTPUT: /bucket
       # Outside the repo, so that it does not replace your own .venv.

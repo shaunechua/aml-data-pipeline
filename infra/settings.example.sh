@@ -14,8 +14,8 @@ export AML_DATABASE=aml
 export AML_ROLE=AWSGlueServiceRole-aml
 export AML_WORKGROUP=aml
 
-# HI-Small is for a cheap trial run. HI-Medium is the dataset behind the results in this repo.
-export AML_DATASET=HI-Small
+# HI-Small also works, for a cheaper run. Local testing always uses HI-Small.
+export AML_DATASET=HI-Medium
 
 if [ "$AML_DATASET" = HI-Medium ]; then
   export AML_ID_PREFIX=HI-MED-

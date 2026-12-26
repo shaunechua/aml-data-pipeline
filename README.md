@@ -65,18 +65,28 @@ Use Docker Compose with Linux containers. From the repository root, build the `j
 docker compose build jobs
 ```
 
-[AWS's Glue 5.0 image](https://docs.aws.amazon.com/glue/latest/dg/develop-local-docker-image.html) includes Java and Spark. The [Dockerfile](local/Dockerfile) gives `hadoop` ownership of `/bucket` for new volumes. Rebuilding the image leaves existing volumes unchanged.
+[AWS's Glue 5.0 image](https://docs.aws.amazon.com/glue/latest/dg/develop-local-docker-image.html) includes Java and Spark. The [Dockerfile](local/Dockerfile) gives `hadoop` ownership of `/bucket` for new volumes.
 
 To explore the code, choose a shell:
 
 ```bash
-docker compose run --rm jobs pyspark
-docker compose run --rm --entrypoint bash jobs -l
+docker compose run --rm jobs           # Bash
+docker compose run --rm jobs pyspark   # PySpark
 ```
 
 ### Run the HI-Small demo
 
-Put `HI-Small_Trans.csv`, `HI-Small_Patterns.txt`, and `HI-Small_accounts.csv` directly in `data/raw/`. Compose mounts that folder at `/bucket/raw/HI-Small/` in the Glue container. No AWS credentials are required.
+Download the HI-Small files from Kaggle, about 510 MB in total.
+
+```bash
+mkdir -p data/raw
+for file in Trans.csv Patterns.txt accounts.csv; do
+  curl --fail -L -o "data/raw/HI-Small_$file" \
+    "https://www.kaggle.com/api/v1/datasets/download/ealtman2019/ibm-transactions-for-anti-money-laundering-aml/HI-Small_$file"
+done
+```
+
+The Glue container sees `data/raw/` as `/bucket/raw/HI-Small/`.
 
 Run all three Spark jobs in order with their settings from `jobs/*.args.json`:
 
@@ -119,7 +129,7 @@ docker compose run --rm jobs spark-submit --driver-memory 3g jobs/rule_taint.py 
 To run the SQL, build graph features and train the models, start the optional `steps` container:
 
 ```bash
-docker compose run --rm steps uv run --locked --no-default-groups --group local python local/run_steps.py
+docker compose run --rm steps
 ```
 
 Find the dashboard CSVs in `data/local/dashboard/` and the reports in `data/local/reports/`.
