@@ -53,11 +53,12 @@ def taint(edges: DataFrame, seed: DataFrame, rounds: int) -> DataFrame:
     fixed = seed.select("period", "acct", F.lit(1.0).alias("taint"))
     current = fixed
     for _ in range(rounds):
+        sender_taint = current.select("period", F.col("acct").alias("src"), "taint")
         spread = (
-            edges.join(current.withColumnRenamed("acct", "src"), ["period", "src"])
+            edges.join(sender_taint, ["period", "src"], how="inner")
             .groupBy("period", "dst")
             .agg(F.sum(F.col("usd") * F.col("taint")).alias("tainted_usd"))
-            .join(inflow, ["period", "dst"])
+            .join(inflow, ["period", "dst"], how="inner")
             .select("period", F.col("dst").alias("acct"), (F.col("tainted_usd") / (F.col("usd_in") + EPS)).alias("taint"))
         )
         current = spread.unionByName(fixed).groupBy("period", "acct").agg(F.max("taint").alias("taint"))
@@ -65,7 +66,7 @@ def taint(edges: DataFrame, seed: DataFrame, rounds: int) -> DataFrame:
 
 
 def with_taint(features: DataFrame, taint_scores: DataFrame) -> DataFrame:
-    return features.join(taint_scores, ["period", "acct"], "left").fillna(0.0, subset=["taint"])
+    return features.join(taint_scores, ["period", "acct"], how="left").fillna(0.0, subset=["taint"])
 
 
 def rows_per_period(df: DataFrame) -> dict[str, int]:

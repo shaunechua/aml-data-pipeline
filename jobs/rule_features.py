@@ -28,6 +28,7 @@ import pyspark.sql.functions as F
 from pyspark.sql import DataFrame, Window
 
 EPS = 1e-6
+MIN_USD_FOR_RATE = 100
 WINDOW_SECONDS = 72 * 3600
 BLOCK_DAYS = 3
 USD = "US Dollar"
@@ -72,7 +73,7 @@ def usd_rates(raw: DataFrame, period: Period) -> DataFrame:
     other_amount = F.when(pay_usd, F.col("amount_received")).otherwise(F.col("amount_paid")).cast("double")
     converted = (
         raw.where(F.to_date("txn_ts").between(F.lit(period.start), F.lit(period.end)))
-        .where((pay_usd != recv_usd) & (usd_amount > 100))
+        .where((pay_usd != recv_usd) & (usd_amount > MIN_USD_FOR_RATE))
         .groupBy(F.when(pay_usd, F.col("receiving_currency")).otherwise(F.col("payment_currency")).alias("currency"))
         .agg(F.percentile_approx(other_amount / usd_amount, 0.5).alias("per_usd"))
     )
@@ -93,9 +94,9 @@ def prepare(raw: DataFrame, periods: list[Period], rates: DataFrame) -> DataFram
     paid = F.col("amount_paid").cast("double") / F.col("pay_per_usd")
     received = F.col("amount_received").cast("double") / F.col("recv_per_usd")
     return (
-        raw.join(F.broadcast(period_table), F.to_date("txn_ts").between(F.col("period_start"), F.col("period_end")))
-        .join(F.broadcast(pay), "payment_currency", "left")
-        .join(F.broadcast(recv), "receiving_currency", "left")
+        raw.join(F.broadcast(period_table), F.to_date("txn_ts").between(F.col("period_start"), F.col("period_end")), how="inner")
+        .join(F.broadcast(pay), "payment_currency", how="left")
+        .join(F.broadcast(recv), "receiving_currency", how="left")
         .select(
             "period",
             "period_start",
@@ -124,7 +125,7 @@ def rule_a(txns: DataFrame) -> DataFrame:
         F.count("*").alias("n_in"), F.countDistinct("src").alias("d_in"), F.sum("usd").alias("usd_in")
     )
     return (
-        out.join(inn, ["period", "acct"], "full")
+        out.join(inn, ["period", "acct"], how="full")
         .fillna(0)
         .withColumn("fan_ratio", F.least("d_in", "d_out") / (F.greatest("d_in", "d_out") + EPS))
     )
@@ -172,8 +173,8 @@ def rule_d(txns: DataFrame) -> DataFrame:
 def features_abd(txns: DataFrame) -> DataFrame:
     return (
         rule_a(txns)
-        .join(rule_b(txns), ["period", "acct"], "left")
-        .join(rule_d(txns), ["period", "acct"], "left")
+        .join(rule_b(txns), ["period", "acct"], how="left")
+        .join(rule_d(txns), ["period", "acct"], how="left")
         .fillna(0.0, subset=["flow_match", "chain_score"])
     )
 
@@ -184,7 +185,7 @@ def edges(txns: DataFrame) -> DataFrame:
 
 def unpriced_currencies(raw: DataFrame, rates: DataFrame) -> list[str]:
     seen = raw.select(F.col("payment_currency").alias("currency")).union(raw.select("receiving_currency")).distinct()
-    return sorted(r["currency"] for r in seen.join(rates, "currency", "left_anti").collect())
+    return sorted(r["currency"] for r in seen.join(rates, "currency", how="left_anti").collect())
 
 
 def rows_per_period(df: DataFrame) -> dict[str, int]:

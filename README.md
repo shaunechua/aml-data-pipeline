@@ -142,7 +142,7 @@ uv run pyrefly check
 uv run pytest
 ```
 
-The Spark tests need Java 17. To skip them, add `--ignore tests/test_rule_features.py --ignore tests/test_rule_taint.py`.
+The Spark tests need Java 17. To skip them, add `--ignore tests/test_clean_transactions.py --ignore tests/test_rule_features.py --ignore tests/test_rule_taint.py`.
 
 The SQL tests translate the files in `sql/` and run them in DuckDB on small tables. This catches logic errors, though you still need an AWS run to be sure that Athena accepts every statement.
 
