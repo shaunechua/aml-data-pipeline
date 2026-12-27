@@ -95,36 +95,6 @@ docker compose run --rm jobs local/run_jobs.sh
 
 The script runs only when you call it. Docker keeps the Parquet files in the `spark-data` volume between runs.
 
-<details>
-<summary>Run individual jobs with spark-submit</summary>
-
-For a fresh dataset, run these in order. Wait for each job to finish before starting the next.
-
-```bash
-docker compose run --rm jobs spark-submit --driver-memory 3g jobs/clean_transactions.py \
-  --JOB_NAME clean_transactions \
-  --input_path file:///bucket/raw/HI-Small/HI-Small_Trans.csv \
-  --output_path file:///bucket/processed/ \
-  --id_prefix HI-SML-
-```
-
-```bash
-docker compose run --rm jobs spark-submit --driver-memory 3g jobs/rule_features.py \
-  --JOB_NAME rule_features \
-  --transactions_path file:///bucket/processed/transactions/ \
-  --periods 'train=2022-09-01:2022-09-05,val=2022-09-07:2022-09-08,test=2022-09-10:2022-09-10' \
-  --output_path file:///bucket/results/rule-features/q1/
-```
-
-```bash
-docker compose run --rm jobs spark-submit --driver-memory 3g jobs/rule_taint.py \
-  --JOB_NAME rule_taint \
-  --input_path file:///bucket/results/rule-features/q1/ \
-  --hit_quantile 0.99 --rounds 3
-```
-
-</details>
-
 To run the SQL, build graph features and train the models, start the optional `steps` container:
 
 ```bash

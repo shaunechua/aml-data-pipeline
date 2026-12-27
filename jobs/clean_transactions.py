@@ -176,6 +176,15 @@ def build_quality_report(
     }
 
 
+QUALITY_CHECKS = ("rows_reconciled", "ids_unique", "row_num_range_ok")
+
+
+def validate_quality_report(report: dict[str, object]) -> None:
+    failed = [check for check in QUALITY_CHECKS if report.get(check) is not True]
+    if failed:
+        raise ValueError(f"Data quality check failed: {', '.join(failed)}")
+
+
 def main() -> None:
     # awsglue only exists on Glue, so it is imported here to keep the functions testable locally.
     from awsglue.context import GlueContext
@@ -229,6 +238,7 @@ def main() -> None:
         .write.mode("overwrite")
         .text(report_path)
     )
+    validate_quality_report(report)
     job.commit()
 
 

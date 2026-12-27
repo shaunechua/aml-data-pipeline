@@ -13,6 +13,7 @@ from jobs.clean_transactions import (
     build_quality_report,
     clean_columns,
     split_valid_and_rejected,
+    validate_quality_report,
 )
 
 
@@ -157,3 +158,17 @@ def test_build_quality_report_reconciles_mixed_and_clean_inputs(spark):
     assert clean_report["rows_reconciled"] is True
     assert clean_report["row_num_range_ok"] is True
     assert clean_report["reject_reasons"] == []
+
+
+@pytest.mark.parametrize("failing_check", ["rows_reconciled", "ids_unique", "row_num_range_ok"])
+def test_validate_quality_report_raises_when_any_check_fails(failing_check):
+    report: dict[str, object] = {
+        "rows_reconciled": True,
+        "ids_unique": True,
+        "row_num_range_ok": True,
+    }
+    validate_quality_report(report)
+
+    report[failing_check] = False
+    with pytest.raises(ValueError, match=failing_check):
+        validate_quality_report(report)
