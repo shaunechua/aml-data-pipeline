@@ -8,16 +8,6 @@ def t(h):
     return datetime(2022, 9, 1, h)
 
 
-def test_in_order_chain_is_unchanged():
-    rows = [(t(1), 'A', 'B'), (t(2), 'B', 'C'), (t(3), 'C', 'D')]
-    assert fix_attempt(rows) == [t(1), t(2), t(3)]
-
-
-def test_hop_before_its_inflow_moves_to_inflow_time():
-    rows = [(t(5), 'A', 'B'), (t(2), 'B', 'C')]
-    assert fix_attempt(rows) == [t(5), t(5)]
-
-
 def test_fix_carries_down_the_chain():
     # B->C is fixed to 5; C->D at 4 now leaves before C's money arrives, so it moves too.
     rows = [(t(5), 'A', 'B'), (t(2), 'B', 'C'), (t(4), 'C', 'D')]

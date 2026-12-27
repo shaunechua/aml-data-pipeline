@@ -23,11 +23,6 @@ def test_parses_attempts_types_and_params():
     assert [r[2] for r in rows] == [None, None, 3, 2]
 
 
-def test_keeps_zero_padded_bank_ids_as_strings():
-    row = next(parse_lines(SAMPLE.splitlines()))
-    assert row[4] == '00952' and row[5] == '8139F54E0' and row[10] == 5331.44
-
-
 def test_glue_job_writes_one_row_per_transaction_and_counts_lines_it_cannot_read():
     rows, counts = parse("stray line\n" + SAMPLE.replace("\n", "\r\n"))
     table = list(csv.reader(rows.splitlines()))

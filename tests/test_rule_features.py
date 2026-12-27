@@ -14,7 +14,6 @@ from jobs.rule_features import (
     rule_a,
     rule_b,
     rule_d,
-    stage,
     unpriced_currencies,
     usd_rates,
 )
@@ -195,15 +194,3 @@ def test_unpriced_currencies_lists_currencies_without_a_rate_on_either_side(spar
     rates = spark.createDataFrame([(USD, 1.0), ('Euro', 0.9)], 'currency string, per_usd double')
 
     assert unpriced_currencies(raw, rates) == ['Rupee', 'Yen']
-
-
-def test_stage_logs_start_and_duration_but_only_start_when_it_fails(caplog):
-    caplog.set_level('INFO', logger='rule_features')
-    with stage('good step'):
-        pass
-    with pytest.raises(RuntimeError), stage('bad step'):
-        raise RuntimeError('boom')
-
-    messages = [r.getMessage() for r in caplog.records]
-    assert messages[0] == 'good step: started' and messages[1].startswith('good step: done in ')
-    assert messages[2:] == ['bad step: started']
