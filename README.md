@@ -23,7 +23,6 @@ flowchart TD
     transactions --> features[jobs/rule_features]
     features --> taint[jobs/rule_taint]
     features --> graph_step[steps/build_graph_features]
-    taint --> graph_step
     taint --> train[steps/train]
     split --> train
     train --> evaluate[steps/evaluate]
