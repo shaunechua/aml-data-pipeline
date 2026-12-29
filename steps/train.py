@@ -5,7 +5,7 @@
 Trains one model with the taint score and one without. Both learn from the train period and
 use the validation period to decide when to stop.
 
-Writes account_scores.csv with the columns acct, period, model, score and label.
+Writes account_scores.csv with the columns acct, period, model, score, label and pos_group.
 Test accounts are scored only with --score-test. Leave it off until the final run, because
 tuning against test results makes them meaningless.
 
@@ -27,14 +27,15 @@ EARLY_STOPPING_ROUNDS = 100
 
 
 def load(features_path: Path, labels_path: Path) -> pd.DataFrame:
-    """One row per account and period, with its features and its is_illicit label."""
+    """One row per account and period, with its features, is_illicit label and pos_group."""
     key = ["acct", "period"]
     features = pd.read_parquet(features_path).astype({"period": str})
-    labels = pd.read_parquet(labels_path, columns=[*key, "is_illicit"]).astype({"period": str})
+    labels = pd.read_parquet(labels_path, columns=[*key, "is_illicit", "pos_group"]).astype({"period": str})
     data = features.merge(labels, on=key, how="left", validate="one_to_one")
     unlabelled = data.is_illicit.isna().sum()
     if unlabelled:
         raise ValueError(f"{unlabelled:,} of {len(data):,} feature rows have no label. Do both use the same dates?")
+    data["pos_group"] = data["pos_group"].fillna("").astype(str)
     return data.astype({"is_illicit": int})
 
 
@@ -95,6 +96,7 @@ def main() -> None:
                         "model": name,
                         "score": model.predict(rows[features], num_iteration=model.best_iteration),
                         "label": rows.is_illicit,
+                        "pos_group": rows.pos_group,
                     }
                 )
             )

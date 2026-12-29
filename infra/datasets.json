@@ -1,0 +1,20 @@
+{
+  "HI-Medium": {
+    "AML_ID_PREFIX": "HI-MED-",
+    "AML_TRAIN_START": "2022-09-01",
+    "AML_TRAIN_END": "2022-09-08",
+    "AML_VAL_START": "2022-09-11",
+    "AML_VAL_END": "2022-09-12",
+    "AML_TEST_START": "2022-09-15",
+    "AML_TEST_END": "2022-09-16"
+  },
+  "HI-Small": {
+    "AML_ID_PREFIX": "HI-SML-",
+    "AML_TRAIN_START": "2022-09-01",
+    "AML_TRAIN_END": "2022-09-05",
+    "AML_VAL_START": "2022-09-07",
+    "AML_VAL_END": "2022-09-08",
+    "AML_TEST_START": "2022-09-10",
+    "AML_TEST_END": "2022-09-10"
+  }
+}

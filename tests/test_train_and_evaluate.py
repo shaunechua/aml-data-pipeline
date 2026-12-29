@@ -18,7 +18,13 @@ def inputs(tmp_path):
         folder = tmp_path / "features" / f"period={period}"
         folder.mkdir(parents=True)
         features.to_parquet(folder / "part-0.parquet", index=False)
-        labels = features[["acct"]].assign(period=period, is_illicit=(features.usd_in > 0.95).astype(int))
+        is_illicit = (features.usd_in > 0.95).astype(int)
+        pos_group = np.where(
+            is_illicit == 0,
+            "",
+            np.where(features.usd_in > 0.98, "new", np.where(features.usd_in > 0.965, "old", "none")),
+        )
+        labels = features[["acct"]].assign(period=period, is_illicit=is_illicit, pos_group=pos_group)
         (tmp_path / "labels").mkdir(exist_ok=True)
         # Athena names its files without an extension.
         labels.to_parquet(tmp_path / "labels" / f"20221030_{period}", index=False)
@@ -38,7 +44,7 @@ def run(monkeypatch, module, **options):
 def test_training_output_feeds_evaluation_and_the_dashboard(monkeypatch, inputs):
     run(monkeypatch, train, features=inputs / "features", labels=inputs / "labels", out=inputs / "scores")
     scores = pd.read_csv(inputs / "scores" / "account_scores.csv")
-    assert list(scores.columns) == ["acct", "period", "model", "score", "label"]
+    assert list(scores.columns) == ["acct", "period", "model", "score", "label", "pos_group"]
     assert set(scores.period) == {"val"}
 
     run(monkeypatch, evaluate, scores=inputs / "scores" / "account_scores.csv", motifs=inputs / "motifs",
@@ -46,6 +52,10 @@ def test_training_output_feeds_evaluation_and_the_dashboard(monkeypatch, inputs)
     summary = pd.read_csv(inputs / "dashboard" / "eval_summary.csv").set_index("model")
     assert summary.ap["m1_lgbm_no_taint"] > 0.9 > summary.ap["m3_random"]
     assert summary.precision_at_1000.isna().all()  # only 600 accounts
+    by_group = pd.read_csv(inputs / "dashboard" / "eval_by_group.csv")
+    lgb_groups = by_group[by_group.model == "m1_lgbm_no_taint"].set_index("pos_group")
+    assert set(lgb_groups.index) == {"new", "old", "none"}
+    assert lgb_groups.ap["new"] > 0.8 and lgb_groups.recall_top_10pct["new"] == 1.0
     top = pd.read_csv(inputs / "dashboard" / "q1_top_accounts.csv")
     assert len(top) == 500 and top.score.is_monotonic_decreasing
     shapes = pd.read_csv(inputs / "dashboard" / "q1_shapes_val.csv")

@@ -1,19 +1,21 @@
 import streamlit as st
 from common import corridors, eval_summary, rate_table
 
-st.title("AML Blind Spots")
-st.markdown(
-    "IBM's synthetic anti-money-laundering data: **31.9 million transfers** over 28 days, "
-    "of which **35,230** are laundering. We asked two questions."
-)
-
 s = eval_summary().set_index("name")
 lgb, rules, rnd = s.loc["LightGBM"], s.loc["Fixed rules"], s.loc["Random"]
 
 df = corridors()
-avg = 100 * df["laundering"].sum() / df["txns"].sum()
+total_txns = int(df["txns"].sum())
+total_laundering = int(df["laundering"].sum())
+avg = 100 * total_laundering / total_txns
 scope = rate_table(df, "scope").set_index("scope")
 cb, dom = scope.loc["Cross-border"], scope.loc["Domestic"]
+
+st.title("AML Blind Spots")
+st.markdown(
+    f"IBM's synthetic anti-money-laundering data: **{total_txns:,} transfers**, "
+    f"of which **{total_laundering:,}** are laundering. We asked two questions."
+)
 
 c1, c2 = st.columns(2, gap="large")
 with c1:
@@ -51,7 +53,7 @@ with c2:
 
 st.divider()
 st.caption(
-    f"Q1 results are on the validation days (Sept 11–12): {int(lgb.rows):,} accounts, "
+    f"Q1 results are on the validation period: {int(lgb.rows):,} accounts, "
     f"{int(lgb.positives):,} illicit ({100 * lgb.pos_rate:.2f}%). The test days are kept for a "
-    f"final run. Q2 covers all 28 days; average laundering rate {avg:.3f}%."
+    f"final run. Q2 covers the full dataset; average laundering rate {avg:.3f}%."
 )

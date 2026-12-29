@@ -1,10 +1,12 @@
 """Shared data loading, colours and small helpers for the dashboard pages."""
+import os
 from pathlib import Path
 
 import pandas as pd
 import streamlit as st
 
-DATA = Path(__file__).parent / "data"
+DEFAULT_DATA = Path(__file__).parent / "data"
+DATA = Path(os.environ.get("AML_DASHBOARD_DATA") or DEFAULT_DATA)
 
 # One colour per model, used on every Q1 chart.
 MODEL_NAMES = {

@@ -1,6 +1,6 @@
 # Dashboard
 
-The dashboard has three pages: an overview, Q1 (which accounts launder money), and Q2 (which corridors are risky). It reads the CSV files in `data/`, so it works without an AWS account. Start it from the root of the repo:
+The dashboard has three pages: an overview, Q1 (which accounts launder money), and Q2 (which corridors are risky). By default it reads the committed HI-Medium CSV files in `dashboard/data/`. Set `AML_DASHBOARD_DATA` to open outputs from another run (such as `data/local/dashboard` or `data/dashboard`). Start it from the root of the repo:
 
 ```bash
 uv run streamlit run dashboard/app.py

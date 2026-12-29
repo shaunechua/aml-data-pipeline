@@ -17,19 +17,19 @@ Run the commands from the root of this repo, one at a time. If one fails, fix it
 
 ## 1. Choose your settings
 
-The bucket name, table names, and dates all come from one settings file. Make your own copy:
+The bucket name and table names come from one settings file, and dataset dates come from `infra/datasets.json`. Make your own copy:
 
 ```bash
-cp infra/settings.example.sh infra/settings.sh
+cp infra/settings.example.env infra/settings.env
 ```
 
-Open `infra/settings.sh` and change `AML_BUCKET` to a name that nobody else uses. `AML_DATASET` is already set to `HI-Medium`, and the dates are set to match.
+Open `infra/settings.env` and change `AML_BUCKET` to a name that nobody else uses. `AML_DATASET` is already set to `HI-Medium`, and the dates load from `infra/datasets.json` to match.
 
-Then load the settings and the helper commands. Do this again whenever you open a new terminal:
+Then load the helpers and settings. Do this again whenever you open a new terminal:
 
 ```bash
-source infra/settings.sh
 source infra/helpers.sh
+load_settings
 ```
 
 Next, enter your access keys:
@@ -131,8 +131,6 @@ This part runs on your computer. For each account, it counts how many accounts i
 ```bash
 aws s3 sync "s3://$AML_BUCKET/results/rule-features/q1/" data/rule-features --delete
 uv run python steps/build_graph_features.py --rule-features data/rule-features --out data/graph
-aws s3 sync data/graph "s3://$AML_BUCKET/results/graph/" --delete
-run_sql sql/04_graph_tables.sql
 ```
 
 ## 9. Train and evaluate the model
@@ -142,21 +140,19 @@ This also runs on your computer, and takes about 4 GB of free memory on HI-Mediu
 ```bash
 aws s3 sync "s3://$AML_BUCKET/results/q1b/account_labels/" data/account_labels --delete
 uv run python steps/train.py --features data/rule-features/features --labels data/account_labels --out data/scores
-uv run python steps/evaluate.py --scores data/scores/account_scores.csv --motifs data/graph/motifs --out dashboard/data
+uv run python steps/evaluate.py --scores data/scores/account_scores.csv --motifs data/graph/motifs --out data/dashboard
 aws s3 cp data/scores/account_scores.csv "s3://$AML_BUCKET/results/scores/"
 ```
 
-`evaluate.py` writes over the HI-Medium results in `dashboard/data`. Run `git restore dashboard/data` to get them back.
-
 ## 10. Rank cash-out accounts and compare corridors
 
-`05_rule_alerts.sql` flags suspicious transactions. `06_q1_cashout.sql` follows that money and ranks the accounts where it ends up, and `07_q2_corridors.sql` compares laundering between pairs of countries. The last command saves the corridor table for the dashboard, in place of the HI-Medium one. `q1` and `q2` in the file names are the two questions in the [README](../README.md).
+`05_rule_alerts.sql` flags suspicious transactions. `06_q1_cashout.sql` follows that money and ranks the accounts where it ends up, and `07_q2_corridors.sql` compares laundering between pairs of countries. The last command saves the corridor table into `data/dashboard/` for the dashboard. `q1` and `q2` in the file names are the two questions in the [README](../README.md).
 
 ```bash
 run_sql sql/05_rule_alerts.sql
 run_sql sql/06_q1_cashout.sql
 run_sql sql/07_q2_corridors.sql
-run_sql sql/reports/q2_corridors.sql dashboard/data/q2_corridors.csv
+run_sql sql/reports/q2_corridors.sql data/dashboard/q2_corridors.csv
 ```
 
 There are four more reports in `sql/reports`:
@@ -176,15 +172,17 @@ run_sql sql/reports/q1_top100.sql data/q1_top100.csv
 
 ## 11. Open the dashboard
 
+View the results from this run:
+
 ```bash
-uv run streamlit run dashboard/app.py
+AML_DASHBOARD_DATA=data/dashboard uv run streamlit run dashboard/app.py
 ```
 
-The dashboard reads its charts and tables from `dashboard/data`. The dates and totals in the page descriptions refer to HI-Medium, so it will be different from the results using HI-Small during local testing.
+Without `AML_DASHBOARD_DATA`, the dashboard opens the committed HI-Medium files in `dashboard/data/`.
 
 ## Job flags
 
-Each job reads its flags from `jobs/<job>.args.json`. Values that look like `${AML_BUCKET}` come from `infra/settings.sh`, so change them there. You can edit everything else in the file directly. Start the job again to use the new values.
+Each job reads its flags from `jobs/<job>.args.json`. Values that look like `${AML_BUCKET}` come from `infra/settings.env` and `infra/datasets.json`, so change them there. You can edit everything else in the file directly. Start the job again to use the new values.
 
 | Job | Flag | Meaning |
 |---|---|---|
@@ -229,9 +227,9 @@ If you edited `jobs/<job>.json`, send the new settings to Glue. For example:
 aws glue update-job --job-name "$AML_PREFIX-rule_taint" --job-update "$(fill_in jobs/rule_taint.json)"
 ```
 
-To switch datasets, change `AML_DATASET` in `infra/settings.sh` and load the file again. The dates change with it. Repeat step 3, then carry on from step 5. The jobs from step 4 work for both datasets.
+To switch datasets, change `AML_DATASET` in `infra/settings.env` and run `load_settings` again. The dates change with it. Repeat step 3, then carry on from step 5. The jobs from step 4 work for both datasets.
 
-If you only changed the dates, load `infra/settings.sh` again and carry on from step 6.
+If you only changed the dates in `infra/datasets.json`, run `load_settings` again and carry on from step 6.
 
 ## When something fails
 
@@ -243,7 +241,7 @@ MSYS_NO_PATHCONV=1 aws logs tail /aws-glue/jobs/output --log-stream-name-prefix 
 
 `MSYS_NO_PATHCONV=1` stops Git Bash from turning the log name into a Windows path. It has no effect on other systems. Spark's own messages are in `/aws-glue/jobs/error`, and `parse_patterns` writes to `/aws-glue/python-jobs/output`.
 
-If a command says that a setting is not set, or that `start_job` was not found, load `infra/settings.sh` and `infra/helpers.sh` again.
+If a command says that a setting is not set, or that `start_job` was not found, run `source infra/helpers.sh` and `load_settings` again.
 
 If Athena cancels a query for scanning too much data, it reached the workgroup's limit of 10 GiB, or about 5 cents. To raise it, repeat step 2 with `AthenaScanLimitBytes=` and a number of bytes at the end.
 

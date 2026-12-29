@@ -2,6 +2,7 @@
 
 This checks the logic without an AWS account. It does not check S3 locations or table formats.
 """
+import json
 import re
 from datetime import datetime, timedelta
 from pathlib import Path
@@ -10,7 +11,8 @@ import duckdb
 import pandas as pd
 import pytest
 
-from local.athena import run_sql, settings
+from infra.config import render_template
+from local.athena import parse_athena_sql, run_sql, settings
 
 ROOT = Path(__file__).parent.parent
 SETTINGS = settings("HI-Medium")
@@ -71,18 +73,30 @@ def test_split_follows_the_published_dates_and_flags_attempts_that_began_earlier
 
 
 def test_account_is_illicit_only_in_the_period_where_it_sent_or_received_laundering():
-    con = database([
-        transaction(1, "2022-09-02 10:00", acct("A"), acct("B"), laundering=1),
-        transaction(2, "2022-09-11 10:00", acct("A"), acct("C")),
-        transaction(3, "2022-09-17 10:00", acct("A"), acct("C"), laundering=1),
-    ])
-    con.execute("CREATE TABLE pattern_transactions (transaction_id text, attempt_id int, pattern_type text, txn_ts timestamp)")
+    train_old = transaction(1, "2022-09-02 10:00", acct("A"), acct("B"), laundering=1)
+    val_clean = transaction(2, "2022-09-11 10:00", acct("A"), acct("C"))
+    val_old = transaction(3, "2022-09-11 11:00", acct("B"), acct("D"), laundering=1)
+    val_new = transaction(4, "2022-09-12 10:00", acct("E"), acct("F"), laundering=1)
+    val_none = transaction(5, "2022-09-12 11:00", acct("G"), acct("H"), laundering=1)
+    tail_row = transaction(6, "2022-09-17 10:00", acct("A"), acct("C"), laundering=1)
+    con = database([train_old, val_clean, val_old, val_new, val_none, tail_row])
+    con.register("p", pd.DataFrame([pattern(1, train_old), pattern(1, val_old), pattern(2, val_new)]))
+    con.execute("CREATE TABLE patterns_raw AS SELECT * FROM p")
+    run(con, "02_patterns.sql")
     run(con, "03_split_and_labels.sql")
 
-    labels = con.execute("SELECT period, acct, is_illicit FROM gbm_account_labels").fetchall()
+    labels = con.execute("SELECT period, acct, is_illicit, pos_group FROM gbm_account_labels").fetchall()
     assert set(labels) == {
-        ("train", "001|A", 1), ("train", "001|B", 1), ("val", "001|A", 0), ("val", "001|C", 0),
-        ("test_tail", "001|A", 1), ("test_tail", "001|C", 1),
+        ("train", "001|A", 1, "old"),
+        ("train", "001|B", 1, "old"),
+        ("val", "001|A", 0, ""),
+        ("val", "001|C", 0, ""),
+        ("val", "001|B", 1, "old"),
+        ("val", "001|D", 1, "old"),
+        ("val", "001|E", 1, "new"),
+        ("val", "001|F", 1, "new"),
+        ("val", "001|G", 1, "none"),
+        ("val", "001|H", 1, "none"),
     }
 
 
@@ -109,11 +123,13 @@ def fan(senders, day="2022-09-05"):
     return [transaction(i, f"{day} 10:00", acct(f"S{i}"), acct("HUB"), amount=i) for i in range(1, senders + 1)]
 
 
-def test_fan_in_needs_ten_senders_in_one_day(alerts):
+def test_fan_in_needs_between_ten_and_fifty_senders_in_one_day(alerts):
     _, nine = alerts(fan(9))
     _, ten = alerts(fan(10))
+    _, fifty_one = alerts(fan(51))
     assert nine == {}
     assert set(ten.values()) == {"fan_in"} and len(ten) == 10
+    assert fifty_one == {}
 
 
 def hops(*steps):
@@ -128,6 +144,7 @@ def hops(*steps):
     ("steps", "expected"),
     [
         pytest.param([(0, "A", "B", 100), (1, "B", "C", 95), (2, "C", "D", 90)], "chain", id="chain"),
+        pytest.param([(0, "A", "B", 100), (0, "B", "C", 95), (0, "C", "D", 90)], "chain", id="same-minute-chain"),
         pytest.param([(0, "A", "B", 100), (1, "B", "C", 95), (2, "C", "A", 90)], "cycle", id="three-cycle"),
         pytest.param([(0, "A", "B", 100), (1, "B", "A", 95)], "cycle", id="two-cycle"),
         pytest.param([(2, "A", "B", 100), (1, "B", "C", 95), (3, "C", "D", 90)], None, id="out-of-order"),
@@ -161,8 +178,11 @@ def test_corridors_take_the_country_from_the_bank_name(alerts):
         transaction(2, "2022-09-05 11:00", ("33", "C"), ("44", "D")),
     ])
     con.execute("""CREATE TABLE accounts_raw AS SELECT * FROM (VALUES
-        ('China Bank #1', '11'), ('Bank of Dallas', '22'), ('Crytpo Bank #3', '33'), ('Crypto Bank #4', '44')
-        ) AS a(bank_name, bank_id)""")
+        ('China Bank #1', '11', 'A', 'E1', 'Entity 1'),
+        ('Bank of Dallas', '22', 'B', 'E2', 'Entity 2'),
+        ('Crytpo Bank #3', '33', 'C', 'E3', 'Entity 3'),
+        ('Crypto Bank #4', '44', 'D', 'E4', 'Entity 4')
+        ) AS a(bank_name, bank_id, account_number, entity_id, entity_name)""")
     con.execute(f"CREATE TABLE basel_scores AS SELECT * FROM read_csv('{(ROOT / 'sql/reference/basel_scores.csv').as_posix()}', all_varchar = true)")
     run(con, "07_q2_corridors.sql")
 
@@ -181,3 +201,29 @@ def test_every_setting_used_in_a_template_exists():
     templates = [*ROOT.glob("sql/**/*.sql"), *ROOT.glob("jobs/*.json")]
     used = {name for t in templates for name in re.findall(r"\$\{(\w+)\}", t.read_text(encoding="utf-8"))}
     assert used and used <= set(SETTINGS)
+
+
+def test_all_job_json_configs_render_to_valid_json():
+    for path in sorted((ROOT / "jobs").glob("*.json")):
+        rendered = render_template(path.read_text(encoding="utf-8"), SETTINGS)
+        parsed = json.loads(rendered)
+        assert isinstance(parsed, dict) and parsed
+
+
+def test_all_sql_files_parse_and_csv_external_tables_use_opencsv_serde():
+    for path in sorted((ROOT / "sql").rglob("*.sql")):
+        rel = path.relative_to(ROOT / "sql").as_posix()
+        statements = parse_athena_sql(rel, SETTINGS)
+        assert statements
+        raw = path.read_text(encoding="utf-8")
+        assert "ROW FORMAT DELIMITED" not in raw
+
+
+def test_run_sql_validates_external_table_columns_against_athena_ddl():
+    con = database([transaction(1, "2022-09-05 10:00", acct("A"), acct("B"))])
+    run(con, "01_transactions.sql")
+
+    bad = duckdb.connect()
+    bad.execute("CREATE TABLE transactions (transaction_id VARCHAR, wrong_col BIGINT)")
+    with pytest.raises(ValueError, match="do not match Athena DDL"):
+        run(bad, "01_transactions.sql")

@@ -15,7 +15,7 @@ from common import (
 
 st.title("Q1 · Can we spot laundering accounts?")
 st.caption(
-    "Each model ranks the same validation accounts (Sept 11–12) from most to least "
+    "Each model ranks the same validation accounts from most to least "
     "suspicious. We check how many real launderers end up near the top of each list."
 )
 

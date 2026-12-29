@@ -76,7 +76,7 @@ allowed-confusables = ["×", "–"]
 "pilot/**" = ["S101", "S608"]
 
 [tool.pyrefly]
-project-includes = ["jobs", "local", "steps", "tests"]
+project-includes = ["infra", "jobs", "local", "steps", "tests"]
 search-path = [".", "steps"]
 # Exists only inside AWS Glue.
 ignore-missing-imports = ["awsglue.*"]

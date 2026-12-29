@@ -101,7 +101,11 @@ To run the SQL, build graph features and train the models, start the optional `s
 docker compose run --rm steps
 ```
 
-Find the dashboard CSVs in `data/local/dashboard/` and the reports in `data/local/reports/`.
+Find the dashboard CSVs in `data/local/dashboard/` and the reports in `data/local/reports/`. To view the local HI-Small results in the dashboard:
+
+```bash
+AML_DASHBOARD_DATA=data/local/dashboard uv run streamlit run dashboard/app.py
+```
 
 ## Run the checks
 

@@ -1,15 +1,34 @@
-# Load after settings.sh:  source infra/helpers.sh
+# Load from the repo root:
+#   source infra/helpers.sh
+#   load_settings                 # reads infra/settings.env and infra/datasets.json
 #
 # On Windows, the AWS CLI ends each line with a carriage return, which would become part of
 # every ID it prints. "tr -d '\r'" removes it.
 
-# Fills in ${AML_...} from settings.sh and prints a file:// path for the AWS CLI.
+_aml_python() {
+  if python3 -c "" 2>/dev/null; then
+    python3 "$@"
+  elif python -c "" 2>/dev/null; then
+    python "$@"
+  else
+    uv run python "$@"
+  fi
+}
+
+# Loads infra/settings.env (or a custom env path) merged with infra/datasets.json.
+load_settings() {
+  local env_file="${1:-infra/settings.env}" exports
+  exports=$(_aml_python -m infra.config exports "$env_file") || return 1
+  eval "$exports"
+}
+
+# Fills in ${AML_...} from the loaded settings and prints a file:// path for the AWS CLI.
 fill_in() {
   local text name
   text=$(tr -d '\r' < "$1") || return 1
   for name in $(grep -oE '\$\{AML_[A-Z_]+\}' <<< "$text" | tr -d '${}' | sort -u); do
     if [ -z "${!name}" ]; then
-      echo "$name is not set. Run: source infra/settings.sh" >&2
+      echo "$name is not set. Run: source infra/helpers.sh && load_settings" >&2
       return 1
     fi
     text=${text//"\${$name}"/${!name}}

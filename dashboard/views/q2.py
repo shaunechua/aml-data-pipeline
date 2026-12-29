@@ -33,7 +33,7 @@ big = df[df["txns"] >= min_txns].copy()
 
 st.title("Q2 · Which money corridors are risky?")
 st.caption(
-    "IBM HI-Medium, 1–28 Sept 2022. A corridor is the sending bank's country → "
+    "A corridor is the sending bank's country → "
     "the receiving bank's country. Labels are used here because Q2 describes "
     "risk; it does not detect it."
 )
@@ -151,5 +151,5 @@ with tab4:
     st.plotly_chart(fig, use_container_width=True)
     st.caption(f"Blank cells: no corridor, or fewer than {min_txns:,} transactions.")
 
-footer("Source: sql/reports/q2_corridors.sql, all 28 days, with Basel AML Index scores from "
+footer("Source: sql/reports/q2_corridors.sql, with Basel AML Index scores from "
        "sql/reference/basel_scores.csv.")

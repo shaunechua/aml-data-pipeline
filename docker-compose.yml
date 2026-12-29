@@ -4,8 +4,6 @@ services:
     working_dir: /home/hadoop/workspace
     environment:
       AWS_REGION: us-east-1
-    tmpfs:
-      - /home/hadoop/workspace/infra/rendered:mode=1777
     volumes:
       - .:/home/hadoop/workspace:ro
       # Hadoop calls chmod when writing Parquet, which can fail on Windows bind mounts.

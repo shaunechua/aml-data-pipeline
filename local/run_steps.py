@@ -32,10 +32,10 @@ def load_external_tables(con: duckdb.DuckDBPyConnection, patterns: Path) -> None
     )
     con.execute(
         """CREATE TABLE patterns_raw AS SELECT * FROM read_csv($path, header = false, columns = {
-            'attempt_id': 'BIGINT', 'pattern_type': 'VARCHAR', 'detail': 'VARCHAR', 'ts_raw': 'VARCHAR',
+            'attempt_id': 'VARCHAR', 'pattern_type': 'VARCHAR', 'detail': 'VARCHAR', 'ts_raw': 'VARCHAR',
             'from_bank': 'VARCHAR', 'from_account': 'VARCHAR', 'to_bank': 'VARCHAR', 'to_account': 'VARCHAR',
-            'amount_received': 'DOUBLE', 'receiving_currency': 'VARCHAR', 'amount_paid': 'DOUBLE',
-            'payment_currency': 'VARCHAR', 'payment_format': 'VARCHAR', 'is_laundering': 'INTEGER'})""",
+            'amount_received': 'VARCHAR', 'receiving_currency': 'VARCHAR', 'amount_paid': 'VARCHAR',
+            'payment_currency': 'VARCHAR', 'payment_format': 'VARCHAR', 'is_laundering': 'VARCHAR'})""",
         {"path": str(patterns)},
     )
     con.execute(
@@ -76,7 +76,10 @@ def main() -> None:
     values = settings(DATASET)
     con = duckdb.connect()
     load_external_tables(con, patterns)
-    for name in ("02_patterns", "03_split_and_labels", "05_rule_alerts", "06_q1_cashout", "07_q2_corridors"):
+    for name in (
+        "01_transactions", "02_patterns", "03_split_and_labels",
+        "05_rule_alerts", "06_q1_cashout", "07_q2_corridors",
+    ):
         print(f"=== sql/{name}.sql", flush=True)
         run_sql(con, f"{name}.sql", values)
 
