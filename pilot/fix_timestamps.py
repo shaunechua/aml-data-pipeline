@@ -1,8 +1,8 @@
 """Optional. Works out corrected timestamps for laundering hops that are out of order.
 
-    python steps/fix_timestamps.py data/raw/HI-Medium_Patterns.txt --out data/timestamp_fixes/fixes.csv
+    python pilot/fix_timestamps.py data/raw/HI-Medium_Patterns.txt --out data/timestamp_fixes/fixes.csv
 
-Upload the result and run sql/optional_timestamp_fix.sql to add the corrections in Athena.
+Upload the result and run pilot/optional_timestamp_fix.sql to add the corrections in Athena.
 aml_common/timefix.py explains the rule. The corrections come from the labels, so never use
 them as a model feature.
 """

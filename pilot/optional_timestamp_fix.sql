@@ -1,4 +1,4 @@
--- Adds corrected timestamps next to the originals. Run steps/fix_timestamps.py first.
+-- Adds corrected timestamps next to the originals. Run pilot/fix_timestamps.py first.
 -- The corrections come from the labels, so never use txn_ts_fixed as a model feature.
 -- No later step reads this view.
 

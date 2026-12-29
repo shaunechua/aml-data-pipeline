@@ -12,7 +12,7 @@ Writes   motifs/period=*/motifs.parquet  one row per account
          graph_summary.json
 
 The shapes ignore transaction times, because some laundering hops in the source data are
-stamped earlier than the money that funds them. steps/fix_timestamps.py measures this.
+stamped earlier than the money that funds them. pilot/fix_timestamps.py measures this.
 """
 import argparse
 import json

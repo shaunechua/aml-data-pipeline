@@ -1,7 +1,7 @@
 from datetime import datetime
 
-from steps.aml_common.patterns import parse_lines
-from steps.aml_common.timefix import fix_attempt, fix_patterns, summarise
+from pilot.aml_common.patterns import parse_lines
+from pilot.aml_common.timefix import fix_attempt, fix_patterns, summarise
 
 
 def t(h):

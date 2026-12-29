@@ -1,7 +1,7 @@
 import csv
 
 from jobs.parse_patterns import parse
-from steps.aml_common.patterns import parse_lines
+from pilot.aml_common.patterns import parse_lines
 
 SAMPLE = """BEGIN LAUNDERING ATTEMPT - STACK
 2022/09/01 05:14,00952,8139F54E0,0111632,8062C56E0,5331.44,US Dollar,5331.44,US Dollar,ACH,1

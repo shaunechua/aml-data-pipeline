@@ -5,12 +5,10 @@ description = "Finds money laundering patterns in the IBM transactions dataset"
 readme = "README.md"
 requires-python = ">=3.11"
 dependencies = [
-    "boto3>=1.43.114",
     "lightgbm",
     "numpy",
     "pandas>=2.0",
     "pyarrow",
-    "scipy",
 ]
 
 [dependency-groups]
@@ -45,8 +43,8 @@ testpaths = ["tests"]
 pythonpath = ["."]
 
 [tool.ruff]
-# An archived copy of a Colab notebook.
-extend-exclude = ["pilot/*.ipynb"]
+# Archived exploratory scripts and notebooks.
+extend-exclude = ["pilot"]
 
 [tool.ruff.lint]
 select = ["ALL"]
@@ -73,10 +71,9 @@ allowed-confusables = ["×", "–"]
 
 [tool.ruff.lint.per-file-ignores]
 "**/{test_*,conftest}.py" = ["PT018", "S101", "S608", "SLF001"]
-"pilot/**" = ["S101", "S608"]
 
 [tool.pyrefly]
 project-includes = ["infra", "jobs", "local", "steps", "tests"]
-search-path = [".", "steps"]
-# Exists only inside AWS Glue.
-ignore-missing-imports = ["awsglue.*"]
+search-path = ["."]
+# Preinstalled inside AWS Glue.
+ignore-missing-imports = ["awsglue.*", "boto3"]

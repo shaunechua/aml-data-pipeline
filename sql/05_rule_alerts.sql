@@ -8,7 +8,7 @@
 -- Accounts above 50 daily counterparties/transfers are excluded across all four rules so
 -- high-volume corporate/hub accounts do not flood alerts or blow up path self-joins.
 -- In a chain or a cycle, each hop must also pass on 80% to 125% of the money that came in,
--- in the same currency. steps/aml_common/tracer.py uses the same range.
+-- in the same currency. pilot/aml_common/tracer.py uses the same range.
 
 CREATE OR REPLACE VIEW v_detect_full AS
 SELECT transaction_id, row_num, txn_ts, from_bank, from_account, to_bank, to_account,

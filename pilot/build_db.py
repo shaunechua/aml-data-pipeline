@@ -10,7 +10,7 @@ from pathlib import Path
 import duckdb
 import pandas as pd
 
-sys.path.insert(0, str(Path(__file__).parent.parent / 'steps'))
+sys.path.insert(0, str(Path(__file__).parent))
 from aml_common.patterns import COLUMNS, parse_file
 
 DATA = sys.argv[1]

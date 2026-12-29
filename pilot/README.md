@@ -9,6 +9,7 @@ We used these to work out the approach before building the pipeline. They are ke
 | `split_choice/` | How the train, validation, and test dates were chosen |
 | `lightgbm_colab.ipynb` | The Colab notebook that `steps/train.py` is based on. It also has a breakdown of how well the model finds laundering schemes that began after training |
 | `neo4j_setup.md` | How to run the Neo4j graph database on EC2. It was used to find chains and cycles of transfers |
+| `fix_timestamps.py`, `optional_timestamp_fix.sql`, `aml_common/` | Out-of-order timestamp repair helper and shared pilot parsers/tracer |
 | `basel_2025.csv` | Country risk scores from the 2025 Basel AML Index, used by the DuckDB trial |
 
 Run the DuckDB trial from the root of the repo:
